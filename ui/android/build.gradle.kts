@@ -12,8 +12,8 @@ android {
         applicationId = "transitglance.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     buildTypes {
@@ -36,4 +36,5 @@ android {
 dependencies {
     implementation(project(":engine:assembly"))
     implementation(project(":ui:text"))
+    testImplementation("org.jetbrains.kotlin:kotlin-test-junit")
 }

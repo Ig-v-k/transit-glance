@@ -11,10 +11,12 @@ import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.StrikethroughSpan
+import android.view.View
 import android.widget.RemoteViews
 import transitglance.assembly.NoTimetableException
 import transitglance.text.BoardFormatter
 import transitglance.text.BoardText
+import transitglance.text.CountdownStyle
 import transitglance.text.Messages
 import java.util.concurrent.Executors
 
@@ -33,6 +35,11 @@ class GlanceWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_TICK) refreshAsync(context) else super.onReceive(context, intent)
+    }
+
+    /** Пользователь изменил размер виджета: перерисовать под новый размер. */
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
+        refreshAsync(context)
     }
 
     override fun onDisabled(context: Context) {
@@ -64,34 +71,56 @@ class GlanceWidgetProvider : AppWidgetProvider() {
             val widgetIds = manager.getAppWidgetIds(ComponentName(context, GlanceWidgetProvider::class.java))
             if (widgetIds.isEmpty()) return
             val config = AndroidPlatform.loadConfig(context)
-            val views = try {
+            // Табло считается один раз, а раскладка своя для каждого виджета (у них может быть разный размер).
+            val content: Result<BoardText> = try {
                 val board = AndroidPlatform.assembler(context, config).engine().glance()
-                boardViews(context, BoardFormatter(config.language).format(board))
+                Result.success(BoardFormatter(config.language, CountdownStyle.fromConfig(config.display.countdown)).format(board))
             } catch (_: NoTimetableException) {
-                messageViews(context, Messages.text(config.language, "no-timetable"))
+                Result.failure(IllegalStateException(Messages.text(config.language, "no-timetable")))
             } catch (error: Exception) {
-                messageViews(context, error.message ?: error.javaClass.simpleName)
+                Result.failure(error)
             }
-            views.setOnClickPendingIntent(R.id.widget_root, openAppIntent(context))
-            manager.updateAppWidget(widgetIds, views)
+            for (widgetId in widgetIds) {
+                val views = content.fold(
+                    onSuccess = { text -> boardViews(context, text, layoutFor(manager, widgetId, config.display.departuresPerJourney)) },
+                    onFailure = { error -> messageViews(context, error.message ?: error.javaClass.simpleName) },
+                )
+                views.setOnClickPendingIntent(R.id.widget_root, openAppIntent(context))
+                manager.updateAppWidget(widgetId, views)
+            }
         }
 
-        private fun boardViews(context: Context, text: BoardText): RemoteViews {
+        /** В портретной ориентации ширина = MIN_WIDTH, высота = MAX_HEIGHT (документация AppWidgetManager). */
+        private fun layoutFor(manager: AppWidgetManager, widgetId: Int, configuredRows: Int): WidgetLayout {
+            val options = manager.getAppWidgetOptions(widgetId)
+            val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 110
+            return WidgetLayout.forHeight(heightDp, configuredRows)
+        }
+
+        private fun boardViews(context: Context, text: BoardText, layout: WidgetLayout): RemoteViews {
             val root = RemoteViews(context.packageName, R.layout.widget_glance)
             root.removeAllViews(R.id.widget_journeys)
             for (journey in text.journeys) {
                 val block = RemoteViews(context.packageName, R.layout.widget_journey)
+                val lines = journey.lines.take(layout.departureRows)
                 block.setTextViewText(R.id.journey_title, journey.title)
-                block.setTextViewText(R.id.journey_note, journey.notes.joinToString(" · "))
-                block.setTextViewText(R.id.journey_departures, departuresText(journey.lines))
+                val note = journey.notes.joinToString(" · ")
+                block.setTextViewText(R.id.journey_note, note)
+                block.setViewVisibility(R.id.journey_note, if (layout.showJourneyNote && note.isNotEmpty()) View.VISIBLE else View.GONE)
+                val departures = departuresText(lines, layout.showDepartureNotes)
+                block.setTextViewText(R.id.journey_departures, departures)
+                // Столько строк, сколько рейсов: autoSize уменьшит шрифт вместо переноса.
+                block.setInt(R.id.journey_departures, "setMaxLines", departures.count { it == '\n' } + 1)
                 root.addView(R.id.widget_journeys, block)
             }
-            root.setTextViewText(R.id.widget_footer, (text.notes + text.generatedAt).joinToString(" · "))
+            val footer = text.notes + if (layout.showUpdatedAt) listOf(text.generatedAt) else emptyList()
+            root.setTextViewText(R.id.widget_footer, footer.joinToString(" · "))
+            root.setViewVisibility(R.id.widget_footer, if (footer.isEmpty()) View.GONE else View.VISIBLE)
             return root
         }
 
         /** «08:05 +2  7 мин»: опоздание красным, рейс, на который не успеть, зачёркнут. */
-        private fun departuresText(lines: List<transitglance.text.DepartureLine>): CharSequence {
+        private fun departuresText(lines: List<transitglance.text.DepartureLine>, withNotes: Boolean): CharSequence {
             val builder = SpannableStringBuilder()
             lines.forEachIndexed { index, line ->
                 if (index > 0) builder.append('\n')
@@ -102,13 +131,15 @@ class GlanceWidgetProvider : AppWidgetProvider() {
                     builder.append(' ').append(line.delay)
                     builder.setSpan(ForegroundColorSpan(0xFFFF7043.toInt()), delayStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
-                val countdownStart = builder.length
-                builder.append("  ").append(line.countdown)
-                builder.setSpan(ForegroundColorSpan(0xB0FFFFFF.toInt()), countdownStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                if (line.countdown.isNotEmpty()) {
+                    val countdownStart = builder.length
+                    builder.append("  ").append(line.countdown)
+                    builder.setSpan(ForegroundColorSpan(0xB0FFFFFF.toInt()), countdownStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
                 if (line.unreachable) {
                     builder.setSpan(StrikethroughSpan(), start, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
-                line.notes.forEach { note -> builder.append("\n  ").append(note) }
+                if (withNotes) line.notes.forEach { note -> builder.append("\n  ").append(note) }
             }
             return builder
         }

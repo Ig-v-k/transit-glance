@@ -28,8 +28,25 @@ data class JourneyText(val journeyId: String, val title: String, val lines: List
 
 data class BoardText(val journeys: List<JourneyText>, val notes: List<String>, val generatedAt: String)
 
+/** Как писать «сколько осталось»: для узких экранов нужен короткий вариант. */
+enum class CountdownStyle(val messageCode: String?) {
+    /** «через 9 мин» */
+    LONG("in-minutes"),
+    /** «9 мин» */
+    SHORT("in-minutes-short"),
+    /** «9′» */
+    MINIMAL("in-minutes-minimal"),
+    /** не показывать */
+    NONE(null);
+
+    companion object {
+        fun fromConfig(value: String): CountdownStyle =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: SHORT
+    }
+}
+
 /** Переводит [Board] в текст. Не знает ни Android, ни консоли. */
-class BoardFormatter(private val language: String) {
+class BoardFormatter(private val language: String, private val countdownStyle: CountdownStyle = CountdownStyle.SHORT) {
     private val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
 
     fun format(board: Board, now: ZonedDateTime = board.generatedAt): BoardText {
@@ -64,8 +81,11 @@ class BoardFormatter(private val language: String) {
                 delayMinutes < 0 -> "$delayMinutes"
                 else -> ""
             },
-            countdown = if (minutesLeft <= 0) Messages.text(language, "now")
-            else Messages.text(language, "in-minutes", mapOf("minutes" to minutesLeft.toString())),
+            countdown = when {
+                countdownStyle.messageCode == null -> ""
+                minutesLeft <= 0 -> Messages.text(language, "now")
+                else -> Messages.text(language, countdownStyle.messageCode, mapOf("minutes" to minutesLeft.toString()))
+            },
             line = departure.line,
             platform = departure.platform,
             notes = hints.filter { it.code !in JOURNEY_LEVEL_CODES && it.code != "unreachable" }.map(::text),

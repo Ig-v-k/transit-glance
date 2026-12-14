@@ -205,7 +205,7 @@ class MainActivity : Activity() {
             val config = AndroidPlatform.loadConfig(this)
             val assembler = AndroidPlatform.assembler(this, config)
             val boardText = try {
-                val text = BoardFormatter(config.language).format(assembler.engine().glance())
+                val text = BoardFormatter(config.language, transitglance.text.CountdownStyle.fromConfig(config.display.countdown)).format(assembler.engine().glance())
                 buildString {
                     text.journeys.forEach { journey ->
                         appendLine(journey.title)

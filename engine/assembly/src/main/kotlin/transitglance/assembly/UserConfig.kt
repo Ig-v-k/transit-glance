@@ -58,6 +58,8 @@ data class JourneyConfig(val id: String, val label: String, val from: String, va
 data class DisplayConfig(
     val departuresPerJourney: Int = 3,
     val lookaheadHours: Long = 24,
+    /** Формат «сколько осталось»: long («через 9 мин»), short («9 мин»), minimal («9′»), none. */
+    val countdown: String = "short",
 )
 
 @Serializable

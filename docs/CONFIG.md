@@ -20,7 +20,7 @@
     { "id": "to-center", "label": "→ Śródmieście", "from": "Gdańsk Przymorze-Uniwersytet", "to": "Gdańsk Śródmieście" },
     { "id": "to-home",   "label": "→ Przymorze",   "from": "Gdańsk Śródmieście", "to": "Gdańsk Przymorze-Uniwersytet" }
   ],
-  "display": { "departuresPerJourney": 3, "lookaheadHours": 24 },
+  "display": { "departuresPerJourney": 3, "lookaheadHours": 24, "countdown": "short" },
   "selector": { "type": "all" },
   "adjusters": [
     { "type": "live", "enabled": false, "url": "https://mkuran.pl/gtfs/polish_trains/updates.json",
@@ -55,6 +55,13 @@
 ### `journeys`: поездки
 `id` (для ссылок из других настроек), `label` (заголовок на виджете), `from`, `to`: имя остановки или `stop_id`.
 Имя сравнивается без регистра, диакритики и знаков: `Gdansk Przymorze Uniwersytet` = `Gdańsk Przymorze-Uniwersytet`.
+
+### `display`
+| Поле | Смысл |
+|---|---|
+| `departuresPerJourney` | сколько рейсов максимум (маленький виджет покажет меньше, если не помещаются) |
+| `lookaheadHours` | на сколько часов вперёд искать рейсы |
+| `countdown` | «сколько осталось»: `long` («через 9 мин»), `short` («9 мин», по умолчанию), `minimal` («9′»), `none` |
 
 ### `selector`: какое направление показывать без нажатий
 ```json

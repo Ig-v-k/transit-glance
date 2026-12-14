@@ -4,6 +4,8 @@ package transitglance.text
 object Messages {
     private val ru = mapOf(
         "in-minutes" to "через {minutes} мин",
+        "in-minutes-short" to "{minutes} мин",
+        "in-minutes-minimal" to "{minutes}′",
         "now" to "сейчас",
         "leave-in" to "Выходи через {minutes} мин",
         "leave-now" to "Выходи сейчас!",
@@ -20,6 +22,8 @@ object Messages {
     )
     private val pl = mapOf(
         "in-minutes" to "za {minutes} min",
+        "in-minutes-short" to "{minutes} min",
+        "in-minutes-minimal" to "{minutes}′",
         "now" to "teraz",
         "leave-in" to "Wyjdź za {minutes} min",
         "leave-now" to "Wychodź teraz!",
@@ -36,6 +40,8 @@ object Messages {
     )
     private val en = mapOf(
         "in-minutes" to "in {minutes} min",
+        "in-minutes-short" to "{minutes} min",
+        "in-minutes-minimal" to "{minutes}′",
         "now" to "now",
         "leave-in" to "Leave in {minutes} min",
         "leave-now" to "Leave now!",
