@@ -1,5 +1,25 @@
 # Transit Glance
 
+[![ci](https://github.com/Ig-v-k/transit-glance/actions/workflows/ci.yml/badge.svg)](https://github.com/Ig-v-k/transit-glance/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/Ig-v-k/transit-glance/branch/main/graph/badge.svg)](https://codecov.io/gh/Ig-v-k/transit-glance)
+[![CodeQL](https://github.com/Ig-v-k/transit-glance/actions/workflows/codeql.yml/badge.svg)](https://github.com/Ig-v-k/transit-glance/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Ig-v-k/transit-glance/badge)](https://scorecard.dev/viewer/?uri=github.com/Ig-v-k/transit-glance)
+[![Hits-of-Code](https://hitsofcode.com/github/Ig-v-k/transit-glance?branch=main)](https://hitsofcode.com/github/Ig-v-k/transit-glance/view?branch=main)
+[![Lines of code](https://img.shields.io/endpoint?url=https://ghloc.vercel.app/api/Ig-v-k/transit-glance/badge&label=lines%20of%20code)](https://ghloc.vercel.app/Ig-v-k/transit-glance?branch=main)
+
+[![Release](https://img.shields.io/github/v/release/Ig-v-k/transit-glance?sort=semver)](https://github.com/Ig-v-k/transit-glance/releases/latest)
+[![APK downloads](https://img.shields.io/github/downloads/Ig-v-k/transit-glance/total?label=APK%20downloads)](https://github.com/Ig-v-k/transit-glance/releases)
+[![Kotlin 2.0](https://img.shields.io/badge/kotlin-2.0-7f52ff?logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Android 8.0+](https://img.shields.io/badge/android-8.0%2B%20(API%2026)-3ddc84?logo=android&logoColor=white)](docs/ANDROID.md)
+[![JDK 17 | 21](https://img.shields.io/badge/jdk-17%20%7C%2021-informational?logo=openjdk)](https://github.com/Ig-v-k/transit-glance/actions/workflows/ci.yml)
+[![Runtime dependencies: 1](https://img.shields.io/badge/runtime%20dependencies-1-brightgreen)](docs/adr/0003-android-without-extra-libraries.md)
+[![Offline first](https://img.shields.io/badge/offline-first-blue)](docs/adr/0002-offline-compact-timetable.md)
+[![Last commit](https://img.shields.io/github/last-commit/Ig-v-k/transit-glance/main)](https://github.com/Ig-v-k/transit-glance/commits/main)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
+*A glanceable Android home-screen widget for the next train or bus: offline GTFS timetable, optional live delays,
+modular Kotlin engine.*
+
 Посмотрел на телефон и сразу видишь, когда ближайший поезд (автобус, трамвай). Нажимать ничего не нужно.
 
 Первый профиль: **SKM Gdańsk Przymorze-Uniwersytet ⇄ Gdańsk Śródmieście**. Код от SKM не зависит:
@@ -46,6 +66,11 @@
 | [docs/ROADMAP.md](docs/ROADMAP.md) | контроль разработки: что сделано, в работе, дальше |
 | [docs/JOURNAL.md](docs/JOURNAL.md) | журнал сессий разработки |
 | [CHANGELOG.md](CHANGELOG.md) | изменения по версиям |
+| [docs/adr/0004](docs/adr/0004-ci-and-coverage.md) | CI, покрытие, релизы APK |
 
 Данные: расписание © PKP SKM w Trójmieście / PKP PLK, GTFS собирает Mikołaj Kuranowski
 ([mkuran.pl/gtfs](https://mkuran.pl/gtfs/)). Подробнее: `docs/DATA-SOURCES.md`.
+
+## Лицензия
+
+[MIT](LICENSE). Готовый APK: [Releases](https://github.com/Ig-v-k/transit-glance/releases/latest) (собирается из тега `vX.Y.Z`).

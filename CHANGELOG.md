@@ -1,5 +1,10 @@
 # Changelog
 
+## Не выпущено
+
+- GitHub: CI (тесты на Linux/Windows/macOS × JDK 17/21, Android lint + APK), покрытие Kover → Codecov,
+  CodeQL, OpenSSF Scorecard, Dependabot, релиз APK по тегу `vX.Y.Z`; бейджи в README, лицензия MIT.
+
 ## 0.3.0 — 2026-12-14
 
 - Исправлено: в виджете 4×1 не было строки «обновлено HH:mm», хотя место было (жёсткий порог 150 dp).
