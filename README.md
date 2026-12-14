@@ -67,6 +67,7 @@ modular Kotlin engine.*
 | [docs/JOURNAL.md](docs/JOURNAL.md) | журнал сессий разработки |
 | [CHANGELOG.md](CHANGELOG.md) | изменения по версиям |
 | [docs/adr/0004](docs/adr/0004-ci-and-coverage.md) | CI, покрытие, релизы APK |
+| [docs/PUBLISH-GITHUB.md](docs/PUBLISH-GITHUB.md) | публикация на GitHub: шаги для агента и владельца |
 
 Данные: расписание © PKP SKM w Trójmieście / PKP PLK, GTFS собирает Mikołaj Kuranowski
 ([mkuran.pl/gtfs](https://mkuran.pl/gtfs/)). Подробнее: `docs/DATA-SOURCES.md`.
