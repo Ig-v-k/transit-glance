@@ -36,6 +36,13 @@ adb shell uiautomator dump /sdcard/ui.xml && adb shell cat /sdcard/ui.xml   # т
 
 В Git Bash перед `adb shell ... /sdcard/...` нужно `export MSYS_NO_PATHCONV=1`.
 
+Скриншоты (`adb exec-out screencap -p > s.png`) пустые при `-no-window`: для визуальной проверки
+запускать эмулятор с окном. Изменить размер виджета: долгое нажатие
+`adb shell input touchscreen swipe X Y X Y 2000`, затем тянуть маркер рамки `swipe` с длительностью 1500.
+
+**Перед выпуском APK** с изменениями виджета: проверить 2×1, 4×1 и 4×2 на эмуляторе (скриншоты + лог
+`adb logcat -s TransitGlance`). Требование владельца.
+
 ## Тесты: где и какие
 
 Каждый модуль тестирует себя сам, без сети и без Android: время задаётся `Clock.fixed`,

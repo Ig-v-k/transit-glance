@@ -9,6 +9,8 @@ object Messages {
         "now" to "сейчас",
         "leave-in" to "Выходи через {minutes} мин",
         "leave-now" to "Выходи сейчас!",
+        "leave-in-short" to "{minutes} мин.",
+        "leave-now-short" to "Выходи!",
         "unreachable" to "не успеть",
         "gap" to "дальше перерыв {minutes} мин",
         "timetable-expiring" to "Расписание кончается через {days} дн.: открой приложение и обнови",
@@ -27,6 +29,8 @@ object Messages {
         "now" to "teraz",
         "leave-in" to "Wyjdź za {minutes} min",
         "leave-now" to "Wychodź teraz!",
+        "leave-in-short" to "{minutes} min.",
+        "leave-now-short" to "Wychodź!",
         "unreachable" to "nie zdążysz",
         "gap" to "potem przerwa {minutes} min",
         "timetable-expiring" to "Rozkład kończy się za {days} dni: otwórz aplikację i odśwież",
@@ -45,6 +49,8 @@ object Messages {
         "now" to "now",
         "leave-in" to "Leave in {minutes} min",
         "leave-now" to "Leave now!",
+        "leave-in-short" to "{minutes} min.",
+        "leave-now-short" to "Leave!",
         "unreachable" to "too late",
         "gap" to "then {minutes} min gap",
         "timetable-expiring" to "Timetable ends in {days} days: open the app to update",
@@ -57,6 +63,9 @@ object Messages {
         "updated-at" to "updated {time}",
     )
     private val languages = mapOf("ru" to ru, "pl" to pl, "en" to en)
+
+    /** Есть ли текст для кода (например, короткий вариант «<код>-short»). */
+    fun has(language: String, code: String): Boolean = languages[language]?.containsKey(code) == true || en.containsKey(code)
 
     fun text(language: String, code: String, args: Map<String, String> = emptyMap()): String {
         val template = languages[language]?.get(code) ?: en[code] ?: code

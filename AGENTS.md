@@ -20,7 +20,8 @@
 ## Определение «готово» (Definition of Done)
 
 - [ ] `./gradlew test` зелёный; новая логика покрыта тестом в модуле, где она живёт.
-- [ ] Если затронут Android: `./gradlew :ui:android:assembleDebug` собирается.
+- [ ] Если затронут Android: `./gradlew :ui:android:assembleDebug` собирается; при изменении виджета —
+      визуальная проверка на эмуляторе (docs/DEVELOPMENT.md, «Перед выпуском APK»).
 - [ ] Документация обновлена в том же коммите: `docs/CONFIG.md` (новые поля), `docs/ARCHITECTURE.md`
       (новые модули/порты), ADR (если решение неочевидно), `CHANGELOG.md`.
 - [ ] `docs/ROADMAP.md`: статус задачи обновлён.

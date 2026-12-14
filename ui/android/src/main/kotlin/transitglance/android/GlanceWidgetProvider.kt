@@ -14,6 +14,7 @@ import android.text.style.StrikethroughSpan
 import android.view.View
 import android.widget.RemoteViews
 import transitglance.assembly.NoTimetableException
+import transitglance.core.Board
 import transitglance.text.BoardFormatter
 import transitglance.text.BoardText
 import transitglance.text.CountdownStyle
@@ -72,9 +73,8 @@ class GlanceWidgetProvider : AppWidgetProvider() {
             if (widgetIds.isEmpty()) return
             val config = AndroidPlatform.loadConfig(context)
             // Табло считается один раз, а раскладка своя для каждого виджета (у них может быть разный размер).
-            val content: Result<BoardText> = try {
-                val board = AndroidPlatform.assembler(context, config).engine().glance()
-                Result.success(BoardFormatter(config.language, CountdownStyle.fromConfig(config.display.countdown)).format(board))
+            val content: Result<Board> = try {
+                Result.success(AndroidPlatform.assembler(context, config).engine().glance())
             } catch (_: NoTimetableException) {
                 Result.failure(IllegalStateException(Messages.text(config.language, "no-timetable")))
             } catch (error: Exception) {
@@ -82,7 +82,11 @@ class GlanceWidgetProvider : AppWidgetProvider() {
             }
             for (widgetId in widgetIds) {
                 val views = content.fold(
-                    onSuccess = { text -> boardViews(context, text, layoutFor(manager, widgetId, config.display.departuresPerJourney)) },
+                    onSuccess = { board ->
+                        val layout = layoutFor(manager, widgetId, config.display.departuresPerJourney)
+                        val formatter = BoardFormatter(config.language, CountdownStyle.fromConfig(config.display.countdown), layout.compactText)
+                        boardViews(context, formatter.format(board), layout)
+                    },
                     onFailure = { error -> messageViews(context, error.message ?: error.javaClass.simpleName) },
                 )
                 views.setOnClickPendingIntent(R.id.widget_root, openAppIntent(context))
@@ -94,7 +98,15 @@ class GlanceWidgetProvider : AppWidgetProvider() {
         private fun layoutFor(manager: AppWidgetManager, widgetId: Int, configuredRows: Int): WidgetLayout {
             val options = manager.getAppWidgetOptions(widgetId)
             val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 110
-            return WidgetLayout.forHeight(heightDp, configuredRows)
+            val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+            val layout = WidgetLayout.forSize(heightDp, widthDp, configuredRows)
+            // Отладка размеров: adb logcat -s TransitGlance
+            android.util.Log.d(
+                "TransitGlance",
+                "widget=$widgetId minH=${options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)} " +
+                    "maxH=$heightDp minW=${options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)} layout=$layout",
+            )
+            return layout
         }
 
         private fun boardViews(context: Context, text: BoardText, layout: WidgetLayout): RemoteViews {

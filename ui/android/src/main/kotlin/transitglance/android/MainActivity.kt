@@ -113,7 +113,15 @@ class MainActivity : Activity() {
             setText(R.string.save)
             setOnClickListener { saveJsonConfig() }
         })
-        return ScrollView(this).apply { addView(column) }
+        // Android 15+ рисует окно под системными панелями: отступаем на их высоту.
+        return ScrollView(this).apply {
+            addView(column)
+            setOnApplyWindowInsetsListener { view, insets ->
+                @Suppress("DEPRECATION")
+                view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+                insets
+            }
+        }
     }
 
     private fun label(textId: Int) = TextView(this).apply {

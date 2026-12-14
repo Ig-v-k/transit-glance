@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Блок одной поездки: заголовок, подсказка «выходи через», ближайшие рейсы.
-  Рейсы: autoSize + maxLines (ставится кодом) = текст уменьшается, но не переносится.
+  Заголовок и подсказка: шрифт постоянный; в узком виджете подсказка короче («7 мин.»).
+  Рейсы: autoSize от 12sp (не мельче) до 26sp, без переноса.
+  Высоты заголовка и подсказки = TITLE_DP и NOTE_DP в WidgetLayout.kt.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="0dp"
@@ -13,21 +15,23 @@
     <TextView
         android:id="@+id/journey_title"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textColor="#FFFFFFFF"
+        android:layout_height="16dp"
         android:textSize="12sp"
+        android:includeFontPadding="false"
+        android:ellipsize="end"
+        android:textColor="#FFFFFFFF"
         android:textStyle="bold"
-        android:maxLines="1"
-        android:ellipsize="end" />
+        android:maxLines="1" />
 
     <TextView
         android:id="@+id/journey_note"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textColor="#FFFFD54F"
+        android:layout_height="15dp"
         android:textSize="11sp"
-        android:maxLines="1"
-        android:ellipsize="end" />
+        android:includeFontPadding="false"
+        android:ellipsize="end"
+        android:textColor="#FFFFD54F"
+        android:maxLines="1" />
 
     <TextView
         android:id="@+id/journey_departures"
@@ -35,8 +39,8 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:autoSizeTextType="uniform"
-        android:autoSizeMinTextSize="9sp"
-        android:autoSizeMaxTextSize="16sp"
+        android:autoSizeMinTextSize="12sp"
+        android:autoSizeMaxTextSize="26sp"
         android:autoSizeStepGranularity="1sp"
         android:fontFamily="sans-serif-condensed"
         android:gravity="top"

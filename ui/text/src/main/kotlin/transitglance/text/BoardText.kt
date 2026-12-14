@@ -45,8 +45,15 @@ enum class CountdownStyle(val messageCode: String?) {
     }
 }
 
-/** Переводит [Board] в текст. Не знает ни Android, ни консоли. */
-class BoardFormatter(private val language: String, private val countdownStyle: CountdownStyle = CountdownStyle.SHORT) {
+/**
+ * Переводит [Board] в текст. Не знает ни Android, ни консоли.
+ * [compact] = узкий экран: подсказки берутся в коротком варианте («<код>-short»), если он есть.
+ */
+class BoardFormatter(
+    private val language: String,
+    private val countdownStyle: CountdownStyle = CountdownStyle.SHORT,
+    private val compact: Boolean = false,
+) {
     private val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
 
     fun format(board: Board, now: ZonedDateTime = board.generatedAt): BoardText {
@@ -69,7 +76,11 @@ class BoardFormatter(private val language: String, private val countdownStyle: C
         )
     }
 
-    fun text(hint: Hint): String = Messages.text(language, hint.code, hint.args)
+    fun text(hint: Hint): String {
+        val shortCode = "${hint.code}-short"
+        val code = if (compact && Messages.has(language, shortCode)) shortCode else hint.code
+        return Messages.text(language, code, hint.args)
+    }
 
     private fun line(departure: Departure, now: ZonedDateTime, hints: List<Hint>): DepartureLine {
         val delayMinutes = departure.delay.toMinutes()
