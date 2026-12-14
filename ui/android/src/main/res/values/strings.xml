@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Тексты экрана настроек. Тексты табло и подсказок: ui/text (Messages.kt). -->
+<resources>
+    <string name="app_name">Transit Glance</string>
+    <string name="widget_description">Ближайшие отправления без нажатий</string>
+    <string name="add_widget">Добавить виджет на главный экран</string>
+    <string name="add_widget_manually">Долгое нажатие на главном экране → Виджеты → Transit Glance</string>
+    <string name="update_timetable">Обновить расписание</string>
+    <string name="updating">Скачиваю расписание…</string>
+    <string name="update_done">Расписание обновлено</string>
+    <string name="update_failed">Не удалось обновить: %1$s</string>
+    <string name="selector_label">Какое направление показывать</string>
+    <string name="selector_all">Оба направления</string>
+    <string name="selector_time">По времени суток (утром туда, после 13:00 обратно)</string>
+    <string name="selector_gps">По GPS (от ближайшей станции)</string>
+    <string name="live_label">Подгружать опоздания из интернета</string>
+    <string name="live_wifi_label">Опоздания только по Wi-Fi</string>
+    <string name="manual_label">Ручная поправка, минут (+ опоздание, − раньше)</string>
+    <string name="advanced_label">Полный конфиг (JSON, для всех настроек: docs/CONFIG.md)</string>
+    <string name="save">Сохранить</string>
+    <string name="saved">Сохранено</string>
+    <string name="config_invalid">Ошибка в конфиге: %1$s</string>
+    <string name="timetable_status">Расписание: до %1$s, скачано %2$s</string>
+    <string name="timetable_missing">Расписание ещё не скачано</string>
+</resources>
