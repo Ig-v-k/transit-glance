@@ -12,5 +12,5 @@ dependencies {
     implementation(project(":mechanisms:adjust-manual"))
     implementation(project(":mechanisms:select-journey"))
     implementation(project(":mechanisms:hints"))
-    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 }
