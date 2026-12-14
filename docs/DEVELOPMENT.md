@@ -14,6 +14,8 @@
 | Тесты одного модуля | `gradlew :mechanisms:hints:test` |
 | APK (debug) | `gradlew :ui:android:assembleDebug` |
 | Android lint | `gradlew :ui:android:lintDebug` |
+| Покрытие (JVM-модули) | `gradlew koverXmlReport koverLog`, HTML: `gradlew koverHtmlReport` → `build/reports/kover/html` |
+| Релиз APK на GitHub | версия в `ui/android/build.gradle.kts` + `CHANGELOG.md`, затем тег `vX.Y.Z` |
 
 ## Дымовой тест на реальных данных
 
