@@ -1,12 +1,12 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    kotlin("jvm") version "2.0.21" apply false
-    kotlin("plugin.serialization") version "2.0.21" apply false
-    kotlin("android") version "2.0.21" apply false
-    id("com.android.application") version "8.10.1" apply false
+    kotlin("jvm") version "2.5.0" apply false
+    kotlin("plugin.serialization") version "2.5.0" apply false
+    kotlin("android") version "2.5.0" apply false
+    id("com.android.application") version "9.5.3" apply false
     // Покрытие тестами (только сборка, в приложение не попадает): docs/adr/0004-ci-and-coverage.md
-    id("org.jetbrains.kotlinx.kover") version "0.9.1"
+    id("org.jetbrains.kotlinx.kover") version "0.9.11"
 }
 
 // Модули с логикой (JVM), чьё покрытие сводится в один отчёт: ./gradlew koverXmlReport
