@@ -11,15 +11,15 @@ import kotlin.test.assertEquals
 class GlanceEngineTest {
     private val zone = ZoneId.of("Europe/Warsaw")
     private val now = ZonedDateTime.of(2026, 12, 14, 8, 0, 0, 0, zone)
-    private val przymorze = Stop("A", "Przymorze", null)
-    private val srodmiescie = Stop("B", "Śródmieście", null)
-    private val journey = Journey("to-center", "-> Śródmieście", przymorze, srodmiescie)
+    private val gdanskMain = Stop("A", "Gdańsk Główny", null)
+    private val gdyniaMain = Stop("B", "Gdynia Główna", null)
+    private val journey = Journey("to-gdynia", "-> Gdynia", gdanskMain, gdyniaMain)
 
     private fun departureAt(hour: Int, minute: Int, tripId: String) = Departure(
         journeyId = journey.id,
         trip = TripRef(tripId, now.toLocalDate(), 1, 5),
         line = "S",
-        headsign = "Gdańsk Śródmieście",
+        headsign = "Gdynia Główna",
         scheduledDeparture = now.withHour(hour).withMinute(minute),
         scheduledArrival = now.withHour(hour).withMinute(minute).plusMinutes(15),
     )

@@ -12,14 +12,14 @@ import java.util.concurrent.TimeUnit
 /**
  * Фоновое обновление расписания: система запускает задачу раз в ~12 часов,
  * когда есть подходящая сеть (Wi-Fi, если так в настройках). Скачивает, только если
- * расписание устарело (TimetableUpdater.needsUpdate), иначе сразу завершается.
+ * расписание устарело, и только источники, которым подходит текущая сеть (Assembler.updateTimetableIfNeeded).
  */
 class TimetableUpdateJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         executor.execute {
             val retry = try {
                 val assembler = AndroidPlatform.assembler(this)
-                if (assembler.mayDownloadTimetable() && assembler.updateTimetableIfNeeded()) {
+                if (assembler.updateTimetableIfNeeded()) {
                     GlanceWidgetProvider.requestRefresh(this)
                 }
                 false
@@ -38,8 +38,8 @@ class TimetableUpdateJob : JobService() {
         private val executor = Executors.newSingleThreadExecutor()
 
         fun schedule(context: Context) {
-            val config = AndroidPlatform.loadConfig(context)
-            val networkType = if (config.timetable.downloadOnlyOnWifi) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY
+            val unmetered = AndroidPlatform.assembler(context).needsUnmeteredNetwork()
+            val networkType = if (unmetered) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY
             val job = JobInfo.Builder(JOB_ID, ComponentName(context, TimetableUpdateJob::class.java))
                 .setRequiredNetworkType(networkType)
                 .setPeriodic(TimeUnit.HOURS.toMillis(12))

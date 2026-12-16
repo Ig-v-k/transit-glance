@@ -1,7 +1,7 @@
 package transitglance.gtfs
 
+import transitglance.core.StopNames
 import java.io.File
-import java.text.Normalizer
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -26,6 +26,10 @@ class GtfsImportException(message: String) : RuntimeException(message)
  * Знает только формат GTFS: ни конфиг, ни UI, ни сеть.
  */
 class GtfsImporter(private val specs: List<JourneySpec>, private val filter: TripFilter = TripFilter()) {
+
+    /** Отпечаток поездок и фильтра: если он изменился, старое компактное расписание не подходит. */
+    val specsKey: String = (specs.map { "${it.id}|${it.label}|${it.from}|${it.to}" } +
+        "agencies=${filter.agencies.sorted()}" + "lines=${filter.lines.sorted()}").joinToString(";")
 
     fun import(gtfsZip: File, sourceUrl: String, importedAt: Instant = Instant.now()): CompactTimetable =
         ZipFile(gtfsZip).use { zip ->
@@ -126,6 +130,7 @@ class GtfsImporter(private val specs: List<JourneySpec>, private val filter: Tri
                 validUntil = (firstValue(zip, "feed_info.txt", "feed_end_date") ?: allDates.maxOrNull()?.format(BASIC_DATE)),
                 journeys = journeys,
                 serviceDates = serviceDates.mapValues { (_, dates) -> dates.sorted().map { it.format(BASIC_DATE) } },
+                journeySpecs = specsKey,
             )
         }
 
@@ -159,10 +164,8 @@ class GtfsImporter(private val specs: List<JourneySpec>, private val filter: Tri
     companion object {
         val BASIC_DATE: DateTimeFormatter = DateTimeFormatter.BASIC_ISO_DATE
 
-        /** «Gdansk Przymorze Uniwersytet» == «Gdańsk Przymorze-Uniwersytet». */
-        fun normalizeName(name: String): String =
-            Normalizer.normalize(name.lowercase().replace('ł', 'l'), Normalizer.Form.NFD)
-                .filter { it in 'a'..'z' || it in '0'..'9' }
+        /** «Gdansk Glowny» == «Gdańsk Główny». */
+        fun normalizeName(name: String): String = StopNames.normalize(name)
 
         fun parseGtfsTime(text: String): Int {
             val parts = text.trim().split(':')

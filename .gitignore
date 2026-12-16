@@ -6,5 +6,7 @@ build/
 local.properties
 .kotlin/
 # Данные пользователя и скачанные расписания не храним в репозитории
-data/
+data/*
+# ...кроме встроенных таблиц линий (docs/TABLE-FORMAT.md)
+!data/tables/
 *.zip

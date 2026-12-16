@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 
 class HintsTest {
     private val now = ZonedDateTime.of(2026, 12, 14, 8, 0, 0, 0, ZoneId.of("Europe/Warsaw"))
-    private val journey = Journey("to-center", "->S", Stop("P", "P", null), Stop("S", "S", null))
+    private val journey = Journey("to-gdynia", "->S", Stop("P", "P", null), Stop("S", "S", null))
     private val context = GlanceContext(now, null)
 
     private fun departure(minutesFromNow: Long, tripId: String) = Departure(
@@ -31,7 +31,7 @@ class HintsTest {
 
     @Test
     fun `leave-in skips departures you cannot reach`() {
-        val hints = LeaveInHint(mapOf("to-center" to Duration.ofMinutes(8)))
+        val hints = LeaveInHint(mapOf("to-gdynia" to Duration.ofMinutes(8)))
             .hints(board(departure(5, "too-soon"), departure(20, "ok")), context)
 
         assertEquals(listOf("unreachable" to "too-soon", "leave-in" to "ok"), hints.map { it.code to it.tripId })

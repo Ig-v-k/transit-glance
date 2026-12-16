@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.text.SpannableStringBuilder
+import android.util.TypedValue
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.StrikethroughSpan
@@ -43,6 +44,10 @@ class GlanceWidgetProvider : AppWidgetProvider() {
         refreshAsync(context)
     }
 
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        AndroidPlatform.forgetWidgets(context, appWidgetIds)
+    }
+
     override fun onDisabled(context: Context) {
         WidgetScheduler.cancel(context)
     }
@@ -72,20 +77,27 @@ class GlanceWidgetProvider : AppWidgetProvider() {
             val widgetIds = manager.getAppWidgetIds(ComponentName(context, GlanceWidgetProvider::class.java))
             if (widgetIds.isEmpty()) return
             val config = AndroidPlatform.loadConfig(context)
-            // Табло считается один раз, а раскладка своя для каждого виджета (у них может быть разный размер).
-            val content: Result<Board> = try {
-                Result.success(AndroidPlatform.assembler(context, config).engine().glance())
-            } catch (_: NoTimetableException) {
-                Result.failure(IllegalStateException(Messages.text(config.language, "no-timetable")))
-            } catch (error: Exception) {
-                Result.failure(error)
-            }
+            val assembler = AndroidPlatform.assembler(context, config)
+            // Табло считается один раз на профиль, а раскладка своя для каждого виджета (размеры разные).
+            val boards = HashMap<String, Result<Board>>()
             for (widgetId in widgetIds) {
+                val profile = config.resolve(config.profile(AndroidPlatform.widgetProfile(context, widgetId)))
+                val content = boards.getOrPut(profile.id) {
+                    try {
+                        Result.success(assembler.engine(profile.id).glance())
+                    } catch (_: NoTimetableException) {
+                        Result.failure(IllegalStateException(Messages.text(config.language, "no-timetable")))
+                    } catch (error: Exception) {
+                        Result.failure(error)
+                    }
+                }
                 val views = content.fold(
                     onSuccess = { board ->
-                        val layout = layoutFor(manager, widgetId, config.display.departuresPerJourney)
-                        val formatter = BoardFormatter(config.language, CountdownStyle.fromConfig(config.display.countdown), layout.compactText)
-                        boardViews(context, formatter.format(board), layout)
+                        val layout = layoutFor(manager, widgetId, profile.display.departuresPerJourney, board.journeys.size)
+                        // Не влезает отсчёт в колонку — короче формат, а не мельче шрифт.
+                        val countdown = layout.fittingCountdown(CountdownStyle.fromConfig(profile.display.countdown))
+                        val formatter = BoardFormatter(config.language, countdown, layout.compactText)
+                        boardViews(context, formatter.format(board), layout, countdown, config.language)
                     },
                     onFailure = { error -> messageViews(context, error.message ?: error.javaClass.simpleName) },
                 )
@@ -95,11 +107,11 @@ class GlanceWidgetProvider : AppWidgetProvider() {
         }
 
         /** В портретной ориентации ширина = MIN_WIDTH, высота = MAX_HEIGHT (документация AppWidgetManager). */
-        private fun layoutFor(manager: AppWidgetManager, widgetId: Int, configuredRows: Int): WidgetLayout {
+        private fun layoutFor(manager: AppWidgetManager, widgetId: Int, configuredRows: Int, journeyCount: Int): WidgetLayout {
             val options = manager.getAppWidgetOptions(widgetId)
             val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 110
             val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-            val layout = WidgetLayout.forSize(heightDp, widthDp, configuredRows)
+            val layout = WidgetLayout.forSize(heightDp, widthDp, configuredRows, journeyCount)
             // Отладка размеров: adb logcat -s TransitGlance
             android.util.Log.d(
                 "TransitGlance",
@@ -109,26 +121,46 @@ class GlanceWidgetProvider : AppWidgetProvider() {
             return layout
         }
 
-        private fun boardViews(context: Context, text: BoardText, layout: WidgetLayout): RemoteViews {
+        /**
+         * Сетка: [WidgetLayout.gridRows] рядов по [WidgetLayout.columns] блоков одинаковой ширины, один шрифт рейсов
+         * на всех. Строка «Выходи через» резервируется во всех блоках, если она есть хоть в одном: иначе соседние
+         * колонки разной высоты. Не поместившиеся поездки — «+N» внизу.
+         */
+        private fun boardViews(context: Context, text: BoardText, layout: WidgetLayout, countdown: CountdownStyle, language: String): RemoteViews {
             val root = RemoteViews(context.packageName, R.layout.widget_glance)
             root.removeAllViews(R.id.widget_journeys)
-            for (journey in text.journeys) {
-                val block = RemoteViews(context.packageName, R.layout.widget_journey)
-                val lines = journey.lines.take(layout.departureRows)
-                block.setTextViewText(R.id.journey_title, journey.title)
-                val note = journey.notes.joinToString(" · ")
-                block.setTextViewText(R.id.journey_note, note)
-                block.setViewVisibility(R.id.journey_note, if (layout.showJourneyNote && note.isNotEmpty()) View.VISIBLE else View.GONE)
-                val departures = departuresText(lines, layout.showDepartureNotes)
-                block.setTextViewText(R.id.journey_departures, departures)
-                // Столько строк, сколько рейсов: autoSize уменьшит шрифт вместо переноса.
-                block.setInt(R.id.journey_departures, "setMaxLines", departures.count { it == '\n' } + 1)
-                root.addView(R.id.widget_journeys, block)
+            val visible = text.journeys.take(layout.visibleJourneys)
+            val hidden = text.journeys.size - visible.size
+            val withNote = layout.showJourneyNote && visible.any { it.notes.isNotEmpty() }
+            val textSp = layout.departureTextSp(countdown, withNote)
+            for (rowJourneys in visible.chunked(layout.columns)) {
+                val row = RemoteViews(context.packageName, R.layout.widget_row)
+                for (journey in rowJourneys) row.addView(R.id.widget_row, journeyBlock(context, journey, layout, withNote, textSp))
+                // Пустые блоки держат ширину колонок, если в последнем ряду поездок меньше.
+                repeat(layout.columns - rowJourneys.size) { row.addView(R.id.widget_row, RemoteViews(context.packageName, R.layout.widget_journey)) }
+                root.addView(R.id.widget_journeys, row)
             }
-            val footer = text.notes + if (layout.showUpdatedAt) listOf(text.generatedAt) else emptyList()
+            val hiddenNote = if (hidden > 0) {
+                listOf(Messages.text(language, if (layout.compactText) "hidden-journeys-short" else "hidden-journeys", mapOf("count" to hidden.toString())))
+            } else {
+                emptyList()
+            }
+            val footer = hiddenNote + text.notes + if (layout.showUpdatedAt) listOf(text.generatedAt) else emptyList()
             root.setTextViewText(R.id.widget_footer, footer.joinToString(" · "))
             root.setViewVisibility(R.id.widget_footer, if (footer.isEmpty()) View.GONE else View.VISIBLE)
             return root
+        }
+
+        private fun journeyBlock(context: Context, journey: transitglance.text.JourneyText, layout: WidgetLayout, withNote: Boolean, textSp: Float): RemoteViews {
+            val block = RemoteViews(context.packageName, R.layout.widget_journey)
+            block.setTextViewText(R.id.journey_title, journey.title)
+            block.setTextViewText(R.id.journey_note, journey.notes.joinToString(" · "))
+            block.setViewVisibility(R.id.journey_note, if (withNote) View.VISIBLE else View.GONE)
+            val departures = departuresText(journey.lines.take(layout.departureRows), layout.showDepartureNotes)
+            block.setTextViewText(R.id.journey_departures, departures)
+            block.setTextViewTextSize(R.id.journey_departures, TypedValue.COMPLEX_UNIT_SP, textSp)
+            block.setInt(R.id.journey_departures, "setMaxLines", departures.count { it == '\n' } + 1)
+            return block
         }
 
         /** «08:05 +2  7 мин»: опоздание красным, рейс, на который не успеть, зачёркнут. */

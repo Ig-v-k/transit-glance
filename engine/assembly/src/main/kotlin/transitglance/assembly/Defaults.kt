@@ -1,15 +1,25 @@
 package transitglance.assembly
 
-/** Профиль по умолчанию: SKM Gdańsk Przymorze-Uniwersytet <-> Gdańsk Śródmieście. */
+/**
+ * Конфиг первого запуска: SKM Gdańsk Główny <-> Gdynia Główna.
+ * Источник `pks` (встроенная таблица PKS Starogard) подключён, но поездок по нему нет:
+ * пользователь добавляет свои «от/до» в компактном конфиге (docs/CONFIG.md).
+ */
 object Defaults {
-    const val TO_CENTER = "to-center"
-    const val TO_HOME = "to-home"
+    const val TO_GDYNIA = "to-gdynia"
+    const val TO_GDANSK = "to-gdansk"
+    const val SKM_SOURCE = "skm"
+    const val PKS_SOURCE = "pks"
 
-    val skmPrzymorzeSrodmiescie = UserConfig(
+    val firstRun = UserConfig(
         language = "ru",
+        sources = listOf(
+            SourceConfig.Gtfs(id = SKM_SOURCE),
+            SourceConfig.Table(id = PKS_SOURCE, url = "builtin:pks-starogard"),
+        ),
         journeys = listOf(
-            JourneyConfig(TO_CENTER, "→ Śródmieście", "Gdańsk Przymorze-Uniwersytet", "Gdańsk Śródmieście"),
-            JourneyConfig(TO_HOME, "→ Przymorze", "Gdańsk Śródmieście", "Gdańsk Przymorze-Uniwersytet"),
+            JourneyConfig(TO_GDYNIA, "→ Gdynia", "Gdańsk Główny", "Gdynia Główna", SKM_SOURCE),
+            JourneyConfig(TO_GDANSK, "→ Gdańsk", "Gdynia Główna", "Gdańsk Główny", SKM_SOURCE),
         ),
         selector = SelectorConfig.All,
         adjusters = listOf(
@@ -17,7 +27,7 @@ object Defaults {
             AdjusterConfig.Manual(enabled = true, minutes = 0),
         ),
         hints = listOf(
-            HintConfig.LeaveIn(walkMinutes = mapOf(TO_CENTER to 7, TO_HOME to 3)),
+            HintConfig.LeaveIn(walkMinutes = mapOf(TO_GDYNIA to 7, TO_GDANSK to 3)),
             HintConfig.Gap(minutes = 30),
             HintConfig.TimetableFreshness(warnDays = 2),
         ),
@@ -28,8 +38,8 @@ object Defaults {
         "all" to SelectorConfig.All,
         "time-of-day" to SelectorConfig.TimeOfDay(
             rules = listOf(
-                TimeRuleConfig("04:00", "13:00", listOf(TO_CENTER)),
-                TimeRuleConfig("13:00", "04:00", listOf(TO_HOME)),
+                TimeRuleConfig("04:00", "13:00", listOf(TO_GDYNIA)),
+                TimeRuleConfig("13:00", "04:00", listOf(TO_GDANSK)),
             ),
         ),
         "nearest" to SelectorConfig.Nearest(maxDistanceMeters = 2000.0),

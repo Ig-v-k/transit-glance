@@ -12,9 +12,12 @@ android {
         applicationId = "transitglance.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
     }
+
+    // Встроенные таблицы линий (docs/TABLE-FORMAT.md): data/tables/*.json -> assets/tables/*.json.
+    sourceSets["main"].assets.srcDir(rootProject.file("data"))
 
     buildTypes {
         release {

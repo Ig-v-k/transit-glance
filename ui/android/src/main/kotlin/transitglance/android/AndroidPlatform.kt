@@ -13,6 +13,8 @@ import transitglance.assembly.UserConfig
 import transitglance.core.GeoPoint
 import transitglance.core.HttpGet
 import transitglance.core.LocationProvider
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -23,18 +25,48 @@ import java.net.URL
  */
 object AndroidPlatform {
     private const val CONFIG_FILE = "config.json"
+    private const val WIDGETS_FILE = "widgets.json"
 
     fun configFile(context: Context) = File(context.filesDir, CONFIG_FILE)
 
-    /** Конфиг пользователя; при первом запуске пишется профиль по умолчанию (SKM Przymorze <-> Śródmieście). */
+    /** Конфиг пользователя; при первом запуске пишется профиль по умолчанию (SKM Gdańsk Główny <-> Gdynia Główna). */
     fun loadConfig(context: Context): UserConfig {
         val file = configFile(context)
-        if (!file.exists()) saveConfig(context, Defaults.skmPrzymorzeSrodmiescie)
+        if (!file.exists()) saveConfig(context, Defaults.firstRun)
         return UserConfig.parse(file.readText())
     }
 
     fun saveConfig(context: Context, config: UserConfig) {
         configFile(context).writeText(UserConfig.format(config))
+    }
+
+    /**
+     * Какой профиль показывает виджет: состояние устройства, а не конфиг (id виджетов у каждого телефона свои).
+     * Нет записи = первый профиль.
+     */
+    fun widgetProfile(context: Context, widgetId: Int): String? = widgetProfiles(context)[widgetId.toString()]
+
+    fun setWidgetProfile(context: Context, widgetId: Int, profileId: String) {
+        saveWidgetProfiles(context, widgetProfiles(context) + (widgetId.toString() to profileId))
+    }
+
+    fun forgetWidgets(context: Context, widgetIds: IntArray) {
+        val removed = widgetIds.map { it.toString() }.toSet()
+        saveWidgetProfiles(context, widgetProfiles(context).filterKeys { it !in removed })
+    }
+
+    private fun widgetProfiles(context: Context): Map<String, String> {
+        val file = File(context.filesDir, WIDGETS_FILE)
+        if (!file.exists()) return emptyMap()
+        return runCatching {
+            UserConfig.json.decodeFromString(MapSerializer(String.serializer(), String.serializer()), file.readText())
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun saveWidgetProfiles(context: Context, profiles: Map<String, String>) {
+        File(context.filesDir, WIDGETS_FILE).writeText(
+            UserConfig.json.encodeToString(MapSerializer(String.serializer(), String.serializer()), profiles),
+        )
     }
 
     fun assembler(context: Context, config: UserConfig = loadConfig(context)): Assembler {
@@ -47,6 +79,8 @@ object AndroidPlatform {
                 locationProvider = locationProvider(appContext),
                 isOnWifi = { hasTransport(appContext, NetworkCapabilities.TRANSPORT_WIFI) },
                 isOnline = { activeCapabilities(appContext)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true },
+                // Встроенные таблицы линий: data/tables/*.json -> assets/tables/ (build.gradle.kts).
+                openBuiltinTable = { name -> runCatching { appContext.assets.open("tables/$name.json") }.getOrNull() },
             ),
         )
     }

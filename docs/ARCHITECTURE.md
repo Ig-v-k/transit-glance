@@ -14,10 +14,10 @@
                   │  engine/core  │  модель + порты + GlanceEngine. Без зависимостей.
                   └───────▲───────┘
         ┌───────────┬─────┴─────┬──────────────┬───────────┐
- mechanisms/   source-gtfs  adjust-live  adjust-manual  select-journey  hints
+ mechanisms/   source-gtfs  source-table  adjust-live  adjust-manual  select-journey  hints
         └───────────┴─────▲─────┴──────────────┴───────────┘
                   ┌───────┴────────┐
-                  │engine/assembly │  UserConfig (JSON) -> собранный GlanceEngine
+                  │engine/assembly │  UserConfig (JSON / компактный текст) -> GlanceEngine профиля
                   └───────▲────────┘
           ┌───────────────┼──────────────────┐
      ui/text (Board -> строки, языки)      (будущие: ui/console, ui/desktop, ...)
@@ -37,7 +37,7 @@
 
 | Порт | Вопрос, на который отвечает | Реализации |
 |---|---|---|
-| `TimetableSource` | какие плановые отправления в интервале | `CompactTimetableSource` (source-gtfs) |
+| `TimetableSource` | какие плановые отправления в интервале | `CompactTimetableSource` (source-gtfs), `TableTimetableSource` (source-table, ADR 0005) |
 | `DepartureAdjuster` | как поправить время (цепочка) | `LiveDelayAdjuster` (adjust-live), `ManualOffsetAdjuster` (adjust-manual) |
 | `JourneySelector` | какие поездки показать сейчас | `AllJourneysSelector`, `TimeOfDaySelector`, `NearestOriginSelector` |
 | `HintProvider` | какие подсказки дать по табло | `LeaveInHint`, `GapHint`, `TimetableFreshnessHint` |
@@ -60,12 +60,23 @@ GlanceEngine.glance()
 
 `lookbehind` нужен, чтобы поезд, который по плану уже ушёл, но опаздывает, остался на табло.
 
+## Источники и профили (v0.4)
+
+- `UserConfig.sources`: несколько источников (GTFS, таблица линий). Поездка ссылается на источник по id.
+- `UserConfig.profiles`: профиль = поездки + переопределения `display`/`selector`/`adjusters`/`hints`.
+  `Assembler.engine(profileId)` собирает движок профиля: только нужные источники, объединённые
+  `CompositeTimetableSource` (assembly) — так поезд и автобус оказываются на одном табло. Ядро не менялось.
+- `CompactConfig` (assembly): компактный текст <-> `UserConfig` без потерь (тест на пример из CONFIG.md).
+- Какой профиль у какого виджета — состояние устройства (`widgets.json` в `AndroidPlatform`), не конфиг.
+
 ## Данные на устройстве
 
 | Файл | Что | Кто пишет |
 |---|---|---|
 | `config.json` | конфиг пользователя (`UserConfig`) | экран настроек |
-| `data/timetable.json` | компактное расписание (~350 КБ) только для поездок пользователя | `TimetableUpdater` |
+| `widgets.json` | id виджета -> id профиля | `WidgetConfigActivity` |
+| `data/timetable-<id>.json` | компактное расписание GTFS-источника (~350 КБ) только для поездок пользователя (до v0.4: `timetable.json`, переименовывается сам) | `TimetableUpdater` |
+| `data/table-<id>.json` | таблица линий, скачанная по `https://` (встроенные `builtin:` читаются из assets) | `StopTableStore` |
 | `data/live-cache.json` | последние живые данные (только нужные перевозчики) | `LiveDelayAdjuster` |
 
 Полный GTFS (~30 МБ zip) скачивается во временный файл, потоково импортируется и удаляется.
@@ -75,7 +86,8 @@ GlanceEngine.glance()
 - `GlanceWidgetProvider`: виджет. Обновление раз в минуту через `AlarmManager.RTC` (не будит телефон,
   срабатывает, когда экран включён). Работа в фоне через `goAsync()` + однопоточный executor.
 - `TimetableUpdateJob`: `JobScheduler`, раз в ~12 ч при подходящей сети; качает, только если расписание устарело.
-- `MainActivity`: табло + быстрые настройки + редактор полного JSON-конфига.
+- `MainActivity`: табло всех профилей + быстрые настройки + компактный текст + полный JSON + список остановок таблиц.
+- `WidgetConfigActivity`: выбор профиля для виджета (при добавлении и «Настроить»).
 - `AndroidPlatform`: адаптеры Android -> порты (`HttpGet`, `LocationProvider`, состояние сети) и хранение конфига.
 
 Внешних зависимостей Android (AndroidX, Compose, WorkManager) нет намеренно: ADR 0003.

@@ -9,8 +9,8 @@
 - Покрывает все польские железные дороги, в т. ч. `agency_id = SKMT` (PKP SKM w Trójmieście).
 - Окно действия ~30 дней (`feed_info.feed_end_date`), обновляется ежедневно. Отсюда `maxAgeDays = 7`.
 - Особенности: только `calendar_dates.txt` (без `calendar.txt`, но импортёр поддерживает оба);
-  станции = `location_type=1`, платформы = дочерние `stop_id` вида `7567_RAIL_1_501`.
-- Нужные станции: `7567` Gdańsk Przymorze-Uniwersytet, `258458` Gdańsk Śródmieście.
+  станции = `location_type=1`, платформы = дочерние `stop_id` вида `<станция>_RAIL_1_501`.
+- Станция в конфиге задаётся именем (`stop_name`) или `stop_id`.
 - Официальная страница открытых данных SKM: <https://bip.skm.pkp.pl/otwarte-dane>.
 
 ## Живые опоздания: `polish_trains/updates.json`
@@ -20,6 +20,15 @@
   `arrival`, `departure` (ISO-8601 с зоной), `confirmed`, `platform`.
 - `trip_id` и `stop_sequence` совпадают со статическим GTFS: так сопоставляются рейсы.
 - Расход трафика: ~3.7 МБ за загрузку, поэтому кэш (`cacheMinutes`) и опция «только Wi-Fi».
+
+## Автобусы PKS Starogard Gdański (проверено 2026-12-16)
+
+- GTFS нет: ни у перевозчика, ни в Transitous (`feeds/pl.json`), ни на mkuran.pl, ни на dane.gov.pl.
+- Расписания: PDF по линиям, ссылки со страницы <https://pks-starogard.pl/rozklady-jazdy-starogard-gd/>
+  (страница линии `https://pks-starogard.pl/rozklad/linia-400/` встраивает `.../Pliki/Rozkłady/rozklad_400.pdf`).
+- В таблице линии 400, 401, 402, 430S, 443, 445, 447 (все до Gdańsk, D.A.); другие добавляются тем же инструментом.
+- В приложении: таблица `data/tables/pks-starogard.json` (`builtin:pks-starogard`), формат `docs/TABLE-FORMAT.md`,
+  извлечение `tools/pdf-timetable/`. Действует с 01.01.2026, дата окончания в PDF не указана.
 
 ## Другие источники на будущее
 

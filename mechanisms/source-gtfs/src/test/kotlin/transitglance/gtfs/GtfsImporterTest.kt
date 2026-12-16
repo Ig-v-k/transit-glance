@@ -17,13 +17,13 @@ class GtfsImporterTest {
             "agency.txt" to "agency_id,agency_name,agency_url,agency_timezone\nSKMT,SKM,https://x,Europe/Warsaw\nPR,PolRegio,https://y,Europe/Warsaw\n",
             "stops.txt" to """
                 stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station
-                10,Gdańsk Przymorze-Uniwersytet,54.40,18.57,1,
-                10_P1,Gdańsk Przymorze-Uniwersytet,54.40,18.57,0,10
-                20,Gdańsk Śródmieście,54.34,18.64,1,
-                20_P1,Gdańsk Śródmieście,54.34,18.64,0,20
+                10,Gdańsk Główny,54.36,18.64,1,
+                10_P1,Gdańsk Główny,54.36,18.64,0,10
+                20,Gdynia Główna,54.52,18.53,1,
+                20_P1,Gdynia Główna,54.52,18.53,0,20
             """.trimIndent() + "\n",
             "routes.txt" to "route_id,agency_id,route_short_name,route_long_name,route_type\nS,SKMT,S1,SKM,2\nP,PR,R,PolRegio,2\n",
-            "trips.txt" to "trip_id,route_id,service_id,trip_headsign\nT1,S,W,Gdańsk Śródmieście\nT2,S,W,Gdynia\nT3,P,W,Elbląg\nT4,S,W,Gdańsk Śródmieście\n",
+            "trips.txt" to "trip_id,route_id,service_id,trip_headsign\nT1,S,W,Gdynia Główna\nT2,S,W,Gdynia\nT3,P,W,Elbląg\nT4,S,W,Gdynia Główna\n",
             "stop_times.txt" to """
                 trip_id,stop_sequence,stop_id,arrival_time,departure_time,platform
                 T1,1,10_P1,08:00:00,08:00:30,1
@@ -47,8 +47,8 @@ class GtfsImporterTest {
     }
 
     private val specs = listOf(
-        JourneySpec("to-center", "-> Śródmieście", "Gdansk Przymorze Uniwersytet", "Gdańsk Śródmieście"),
-        JourneySpec("to-home", "-> Przymorze", "Gdańsk Śródmieście", "Gdańsk Przymorze-Uniwersytet"),
+        JourneySpec("to-gdynia", "-> Gdynia", "Gdansk Glowny", "Gdynia Główna"),
+        JourneySpec("to-gdansk", "-> Gdańsk", "Gdynia Główna", "Gdańsk Główny"),
     )
 
     @Test

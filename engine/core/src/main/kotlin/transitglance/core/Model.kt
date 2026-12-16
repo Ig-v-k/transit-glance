@@ -22,7 +22,7 @@ data class GeoPoint(val lat: Double, val lon: Double) {
 /** Остановка или станция. Тип транспорта ядру не важен (поезд, автобус, трамвай). */
 data class Stop(val id: String, val name: String, val location: GeoPoint?)
 
-/** Поездка пользователя: «откуда -> куда». Например «Przymorze -> Śródmieście». */
+/** Поездка пользователя: «откуда -> куда». Например «Gdańsk Główny -> Gdynia Główna». */
 data class Journey(val id: String, val label: String, val from: Stop, val to: Stop)
 
 /**

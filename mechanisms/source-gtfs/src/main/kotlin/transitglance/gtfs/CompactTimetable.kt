@@ -20,6 +20,8 @@ data class CompactTimetable(
     val journeys: List<CompactJourney>,
     /** serviceId -> даты (yyyyMMdd), в которые рейсы этого сервиса ходят. */
     val serviceDates: Map<String, List<String>>,
+    /** Поездки, из которых собран файл ([GtfsImporter.specsKey]): другие поездки = пересобрать. */
+    val journeySpecs: String? = null,
 ) {
     companion object {
         const val FORMAT_VERSION = 1

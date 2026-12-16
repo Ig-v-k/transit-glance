@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "operator": "PKS Starogard Gdański S.A.",
+  "source": "https://pks-starogard.pl/rozklady-jazdy-starogard-gd/",
+  "checkedAt": "2026-12-16",
+  "timeZone": "Europe/Warsaw",
+  "validFrom": "2026-01-01",
+  "validUntil": null,
+  "holidays": "PL",
+  "dayTypes": {
+    "weekdays": { "days": ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"], "onHolidays": false },
+    "saturdays": { "days": ["SATURDAY"], "onHolidays": false },
+    "sundays": { "days": ["SUNDAY"], "onHolidays": true }
+  },
+  "notes": {
+    "m": { "text": "nie kursuje w Wigilię i Sylwestra", "skip": ["12-24", "12-31"] },
+    "a": { "text": "nie kursuje w pierwszy dzień Świąt Wielkanocnych oraz w dniu 25.XII", "skip": ["easter", "12-25"] },
+    "am": { "text": "nie kursuje w pierwszy dzień Świąt Wielkanocnych oraz w dniach 24, 25 i 31.XII", "skip": ["easter", "12-24", "12-25", "12-31"] },
+    "b": { "text": "nie kursuje w dniu 1.I, w pierwszy dzień Świąt Wielkanocnych i w dniu 25.XII", "skip": ["01-01", "easter", "12-25"] },
+    "bm": { "text": "nie kursuje w dniu 1.I, w pierwszy dzień Świąt Wielkanocnych i w dniach 24, 25 i 31.XII", "skip": ["01-01", "easter", "12-24", "12-25", "12-31"] },
+    "NR": { "text": "kursuje dodatkowo w Nowy Rok", "add": ["01-01"] }
+  }
+}

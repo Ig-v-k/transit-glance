@@ -6,15 +6,15 @@ import kotlin.test.assertEquals
 class UserConfigTest {
     @Test
     fun `default config survives json round trip`() {
-        val text = UserConfig.format(Defaults.skmPrzymorzeSrodmiescie)
+        val text = UserConfig.format(Defaults.firstRun)
 
-        assertEquals(Defaults.skmPrzymorzeSrodmiescie, UserConfig.parse(text))
+        assertEquals(Defaults.firstRun, UserConfig.parse(text))
     }
 
     @Test
     fun `every selector preset survives json round trip`() {
         Defaults.selectorPresets().values.forEach { preset ->
-            val config = Defaults.skmPrzymorzeSrodmiescie.copy(selector = preset)
+            val config = Defaults.firstRun.copy(selector = preset)
             assertEquals(config, UserConfig.parse(UserConfig.format(config)))
         }
     }
