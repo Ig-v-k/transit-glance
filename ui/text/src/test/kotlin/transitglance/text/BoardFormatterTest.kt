@@ -15,7 +15,7 @@ import kotlin.test.assertEquals
 
 class BoardFormatterTest {
     private val now = ZonedDateTime.of(2026, 12, 14, 12, 50, 0, 0, ZoneId.of("Europe/Warsaw"))
-    private val journey = Journey("to-center", "→ Śródmieście", Stop("P", "P", null), Stop("S", "S", null))
+    private val journey = Journey("to-gdynia", "→ Gdynia", Stop("P", "P", null), Stop("S", "S", null))
     private val departure = Departure(
         journey.id, TripRef("T1", now.toLocalDate(), 1, 2), "S1", "S", now.plusMinutes(9), now.plusMinutes(24),
     )

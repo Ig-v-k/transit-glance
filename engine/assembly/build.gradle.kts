@@ -8,6 +8,7 @@ plugins {
 dependencies {
     api(project(":engine:core"))
     implementation(project(":mechanisms:source-gtfs"))
+    implementation(project(":mechanisms:source-table"))
     implementation(project(":mechanisms:adjust-live"))
     implementation(project(":mechanisms:adjust-manual"))
     implementation(project(":mechanisms:select-journey"))

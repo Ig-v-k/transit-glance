@@ -23,6 +23,7 @@ include(":engine:assembly")
 
 // Механизмы: каждый реализует один порт ядра и не знает о других.
 include(":mechanisms:source-gtfs")
+include(":mechanisms:source-table")
 include(":mechanisms:adjust-live")
 include(":mechanisms:adjust-manual")
 include(":mechanisms:select-journey")

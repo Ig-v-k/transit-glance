@@ -24,6 +24,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Выбор профиля при добавлении виджета (и «Настроить» в меню виджета) -->
+        <activity
+            android:name=".WidgetConfigActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".GlanceWidgetProvider"
             android:exported="true">

@@ -2,7 +2,7 @@
 <!--
   Блок одной поездки: заголовок, подсказка «выходи через», ближайшие рейсы.
   Заголовок и подсказка: шрифт постоянный; в узком виджете подсказка короче («7 мин.»).
-  Рейсы: autoSize от 12sp (не мельче) до 26sp, без переноса.
+  Рейсы: шрифт один на весь виджет, задаёт код (WidgetLayout.departureTextSp, 12–26sp), без переноса.
   Высоты заголовка и подсказки = TITLE_DP и NOTE_DP в WidgetLayout.kt.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -38,10 +38,8 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:autoSizeTextType="uniform"
-        android:autoSizeMinTextSize="12sp"
-        android:autoSizeMaxTextSize="26sp"
-        android:autoSizeStepGranularity="1sp"
+        android:textSize="14sp"
+        android:ellipsize="end"
         android:fontFamily="sans-serif-condensed"
         android:gravity="top"
         android:textColor="#FFFFFFFF" />

@@ -21,6 +21,8 @@ object Messages {
         "no-departures" to "Нет рейсов",
         "no-timetable" to "Нет расписания: нажми, чтобы скачать",
         "updated-at" to "обновлено {time}",
+        "hidden-journeys" to "ещё {count}: растяни виджет",
+        "hidden-journeys-short" to "+{count}",
     )
     private val pl = mapOf(
         "in-minutes" to "za {minutes} min",
@@ -41,6 +43,8 @@ object Messages {
         "no-departures" to "Brak kursów",
         "no-timetable" to "Brak rozkładu: dotknij, aby pobrać",
         "updated-at" to "aktualizacja {time}",
+        "hidden-journeys" to "jeszcze {count}: rozciągnij widżet",
+        "hidden-journeys-short" to "+{count}",
     )
     private val en = mapOf(
         "in-minutes" to "in {minutes} min",
@@ -61,6 +65,8 @@ object Messages {
         "no-departures" to "No departures",
         "no-timetable" to "No timetable: tap to download",
         "updated-at" to "updated {time}",
+        "hidden-journeys" to "{count} more: widen the widget",
+        "hidden-journeys-short" to "+{count}",
     )
     private val languages = mapOf("ru" to ru, "pl" to pl, "en" to en)
 

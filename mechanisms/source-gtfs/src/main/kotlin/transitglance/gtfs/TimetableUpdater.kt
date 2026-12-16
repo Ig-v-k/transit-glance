@@ -33,6 +33,7 @@ class TimetableUpdater(
         if (!timetableFile.exists()) return true
         val current = runCatching { CompactTimetable.read(timetableFile) }.getOrNull() ?: return true
         if (current.formatVersion != CompactTimetable.FORMAT_VERSION || current.sourceUrl != gtfsUrl) return true
+        if (current.journeySpecs != importer.specsKey) return true
         val age = Duration.between(Instant.ofEpochSecond(current.importedAtEpochSecond), clock.instant())
         if (age.toDays() >= policy.maxAgeDays) return true
         val validUntil = current.validUntil?.let { LocalDate.parse(it, GtfsImporter.BASIC_DATE) } ?: return false

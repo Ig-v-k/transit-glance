@@ -19,11 +19,15 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import transitglance.assembly.AdjusterConfig
+import transitglance.assembly.Assembler
+import transitglance.assembly.CompactConfig
+import transitglance.assembly.ResolvedProfile
 import transitglance.assembly.Defaults
 import transitglance.assembly.NoTimetableException
 import transitglance.assembly.SelectorConfig
 import transitglance.assembly.UserConfig
 import transitglance.text.BoardFormatter
+import transitglance.text.CountdownStyle
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.Executors
@@ -34,6 +38,12 @@ import java.util.concurrent.Executors
  * Экран строится кодом, без XML: весь UI в одном файле.
  */
 class MainActivity : Activity() {
+    private companion object {
+        /** Заглушки шаблона «+ поездка»: их по очереди заменяют остановки из «Остановки таблиц». */
+        const val FROM_PLACEHOLDER = "\"откуда\""
+        const val TO_PLACEHOLDER = "\"куда\""
+    }
+
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val selectorKeys = listOf("all", "time-of-day", "nearest")
@@ -44,6 +54,7 @@ class MainActivity : Activity() {
     private lateinit var liveCheckBox: CheckBox
     private lateinit var liveWifiCheckBox: CheckBox
     private lateinit var manualMinutesInput: EditText
+    private lateinit var compactEditor: EditText
     private lateinit var configEditor: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,7 +63,7 @@ class MainActivity : Activity() {
         showConfig(AndroidPlatform.loadConfig(this))
         refreshBoard()
         TimetableUpdateJob.schedule(this)
-        if (!AndroidPlatform.assembler(this).timetableFile.exists()) updateTimetable()
+        if (!AndroidPlatform.assembler(this).hasAllTimetables()) updateTimetable()
     }
 
     private fun buildLayout(): View {
@@ -102,6 +113,26 @@ class MainActivity : Activity() {
             setOnClickListener { saveQuickSettings() }
         })
 
+        column.addView(label(R.string.compact_label))
+        compactEditor = EditText(this).apply {
+            typeface = Typeface.MONOSPACE
+            textSize = 12f
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        }
+        column.addView(compactEditor)
+        column.addView(Button(this).apply {
+            setText(R.string.save)
+            setOnClickListener { saveCompactConfig() }
+        })
+        column.addView(Button(this).apply {
+            setText(R.string.add_journey)
+            setOnClickListener { addJourneyTemplate() }
+        })
+        column.addView(Button(this).apply {
+            setText(R.string.show_stops)
+            setOnClickListener { showStops() }
+        })
+
         column.addView(label(R.string.advanced_label))
         configEditor = EditText(this).apply {
             typeface = Typeface.MONOSPACE
@@ -141,6 +172,7 @@ class MainActivity : Activity() {
         liveWifiCheckBox.isChecked = live?.onlyOnWifi == true
         val manual = config.adjusters.filterIsInstance<AdjusterConfig.Manual>().firstOrNull()
         manualMinutesInput.setText((manual?.minutes ?: 0).toString())
+        compactEditor.setText(CompactConfig.format(config))
         configEditor.setText(UserConfig.format(config))
     }
 
@@ -168,18 +200,114 @@ class MainActivity : Activity() {
         applyConfig(config.copy(selector = selector, adjusters = adjusters))
     }
 
-    private fun saveJsonConfig() {
+    private fun saveJsonConfig() = saveEditedConfig { UserConfig.parse(configEditor.text.toString()) }
+
+    private fun saveCompactConfig() = saveEditedConfig { CompactConfig.parse(compactEditor.text.toString()) }
+
+    /** Конфиг из редактора: сначала проверяем, что движок собирается (остановки есть в таблицах), потом сохраняем. */
+    private fun saveEditedConfig(parse: () -> UserConfig) {
         val config = try {
-            UserConfig.parse(configEditor.text.toString())
+            parse().also { config -> validateTables(config) }
         } catch (error: Exception) {
             Toast.makeText(this, getString(R.string.config_invalid, error.message), Toast.LENGTH_LONG).show()
             return
         }
-        val journeysChanged = config.journeys != AndroidPlatform.loadConfig(this).journeys ||
-            config.timetable != AndroidPlatform.loadConfig(this).timetable
         applyConfig(config)
-        // Другие остановки или источник: нужно пересобрать расписание.
-        if (journeysChanged) updateTimetable()
+        // Другие остановки или источники: пересобрать то, что устарело (GTFS сам видит смену поездок).
+        updateTimetable(onlyStale = true)
+    }
+
+    /** Ошибку «нет такой остановки» в таблице лучше показать сразу, а не на виджете. */
+    private fun validateTables(config: UserConfig) {
+        val assembler = AndroidPlatform.assembler(this, config)
+        for (profile in config.effectiveProfiles()) {
+            try {
+                assembler.engine(profile.id)
+            } catch (_: NoTimetableException) {
+                // GTFS ещё не скачан: это не ошибка конфига.
+            }
+        }
+    }
+
+    /**
+     * Шаблон поездки в конец текста; выделен `"откуда"`, чтобы следующее нажатие в «Остановки таблиц»
+     * подставило туда имя. Источник — первая таблица (автобусы), иначе первый источник.
+     */
+    private fun addJourneyTemplate() {
+        val text = compactEditor.text.toString()
+        val config = runCatching { CompactConfig.parse(text) }.getOrNull()
+        val sourceId = config?.let { parsed ->
+            parsed.effectiveSources().firstOrNull { it is transitglance.assembly.SourceConfig.Table }?.id ?: parsed.effectiveSources().first().id
+        } ?: "pks"
+        val usedIds = config?.journeys?.map { it.id }?.toSet() ?: emptySet()
+        val id = generateSequence(1) { it + 1 }.map { "trip$it" }.first { it !in usedIds }
+        val prefix = (if (text.endsWith("\n")) "" else "\n") + "journey $id $sourceId "
+        val template = prefix + "$FROM_PLACEHOLDER > $TO_PLACEHOLDER \"надпись\"\n"
+        val start = text.length + prefix.length
+        compactEditor.append(template)
+        compactEditor.requestFocus()
+        compactEditor.setSelection(start, start + FROM_PLACEHOLDER.length)
+        Toast.makeText(this, R.string.journey_template_hint, Toast.LENGTH_LONG).show()
+    }
+
+    /**
+     * Подставить остановку: сначала в шаблон `"откуда"`, потом `"куда"` (от «+ поездка»), иначе на место курсора;
+     * если текст не в фокусе и шаблона нет — в буфер обмена. От фокуса шаблоны не зависят.
+     */
+    private fun insertStop(stop: String) {
+        val quoted = "\"$stop\""
+        val editable = compactEditor.text
+        val placeholder = listOf(FROM_PLACEHOLDER, TO_PLACEHOLDER).firstNotNullOfOrNull { text -> placeholderIndex(editable.toString(), text)?.let { text to it } }
+        when {
+            placeholder != null -> {
+                val (text, start) = placeholder
+                editable.replace(start, start + text.length, quoted)
+                compactEditor.setSelection(start + quoted.length)
+                Toast.makeText(this, getString(R.string.stop_inserted, stop), Toast.LENGTH_SHORT).show()
+            }
+            compactEditor.hasFocus() -> {
+                val start = minOf(compactEditor.selectionStart, compactEditor.selectionEnd).coerceAtLeast(0)
+                val end = maxOf(compactEditor.selectionStart, compactEditor.selectionEnd).coerceAtLeast(0)
+                editable.replace(start, end, quoted)
+                Toast.makeText(this, getString(R.string.stop_inserted, stop), Toast.LENGTH_SHORT).show()
+            }
+            else -> {
+                getSystemService(android.content.ClipboardManager::class.java)
+                    ?.setPrimaryClip(android.content.ClipData.newPlainText("stop", quoted))
+                Toast.makeText(this, getString(R.string.stop_copied, stop), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    /** Позиция заглушки вне комментариев (в подсказке наверху те же слова). */
+    private fun placeholderIndex(text: String, placeholder: String): Int? {
+        var lineStart = 0
+        for (line in text.split('\n')) {
+            val index = line.indexOf(placeholder)
+            if (index >= 0 && !line.trimStart().startsWith("#")) return lineStart + index
+            lineStart += line.length + 1
+        }
+        return null
+    }
+
+    /** Остановки таблиц-источников: нажатие подставляет имя в строку journey. */
+    private fun showStops() {
+        executor.execute {
+            val assembler = AndroidPlatform.assembler(this)
+            val names = assembler.tableSourceIds().flatMap { sourceId ->
+                runCatching { assembler.stopNames(sourceId) }.getOrDefault(emptyList()).map { "$sourceId: $it" }
+            }
+            mainHandler.post {
+                if (names.isEmpty()) {
+                    Toast.makeText(this, R.string.no_table_sources, Toast.LENGTH_LONG).show()
+                    return@post
+                }
+                android.app.AlertDialog.Builder(this)
+                    .setTitle(R.string.show_stops)
+                    .setItems(names.toTypedArray()) { _, index -> insertStop(names[index].substringAfter(": ")) }
+                    .show()
+            }
+        }
     }
 
     private fun applyConfig(config: UserConfig) {
@@ -191,11 +319,12 @@ class MainActivity : Activity() {
         refreshBoard()
     }
 
-    private fun updateTimetable() {
+    private fun updateTimetable(onlyStale: Boolean = false) {
         statusView.setText(R.string.updating)
         executor.execute {
             val message = try {
-                AndroidPlatform.assembler(this).updateTimetable()
+                val assembler = AndroidPlatform.assembler(this)
+                if (onlyStale) assembler.updateStaleTimetables() else assembler.updateTimetable()
                 getString(R.string.update_done)
             } catch (error: Exception) {
                 getString(R.string.update_failed, error.message ?: error.javaClass.simpleName)
@@ -212,37 +341,53 @@ class MainActivity : Activity() {
         executor.execute {
             val config = AndroidPlatform.loadConfig(this)
             val assembler = AndroidPlatform.assembler(this, config)
-            val boardText = try {
-                val text = BoardFormatter(config.language, transitglance.text.CountdownStyle.fromConfig(config.display.countdown)).format(assembler.engine().glance())
-                buildString {
-                    text.journeys.forEach { journey ->
-                        appendLine(journey.title)
-                        journey.notes.forEach { appendLine("  $it") }
-                        journey.lines.forEach { line ->
-                            append("  ${line.time} ${line.delay.padEnd(3)} ${line.countdown}")
-                            if (line.unreachable) append("  ✗")
-                            appendLine()
-                            line.notes.forEach { appendLine("      $it") }
-                        }
-                        appendLine()
+            val profiles = config.effectiveProfiles().map(config::resolve)
+            val boardText = profiles.joinToString("\n") { profile -> profileBoard(assembler, config.language, profile, showName = profiles.size > 1) }
+            val status = assembler.sourceStates().joinToString("\n") { state ->
+                val timetable = state.status
+                when {
+                    state.error != null -> "${state.id}: ${state.error}"
+                    timetable == null -> "${state.id}: " + getString(R.string.timetable_missing)
+                    // Встроенная таблица не скачивается: показываем, чья она и с какого числа действует.
+                    timetable.importedAt == null && timetable.validUntil == null ->
+                        "${state.id}: " + getString(R.string.timetable_table_status, timetable.description, timetable.validFrom?.toString() ?: "—")
+                    else -> {
+                        val importedAt = timetable.importedAt?.atZone(ZoneId.systemDefault())?.format(DateTimeFormatter.ofPattern("dd.MM HH:mm")) ?: "—"
+                        "${state.id}: " + getString(R.string.timetable_status, timetable.validUntil?.toString() ?: "—", importedAt)
                     }
-                    text.notes.forEach { appendLine(it) }
                 }
-            } catch (_: NoTimetableException) {
-                getString(R.string.timetable_missing)
-            } catch (error: Exception) {
-                error.message ?: error.javaClass.simpleName
             }
-            val status = assembler.timetableStatus()?.let { timetable ->
-                val importedAt = timetable.importedAt?.atZone(ZoneId.systemDefault())?.format(DateTimeFormatter.ofPattern("dd.MM HH:mm")) ?: "?"
-                getString(R.string.timetable_status, timetable.validUntil?.toString() ?: "?", importedAt)
-            } ?: getString(R.string.timetable_missing)
             mainHandler.post {
                 boardView.text = boardText
                 statusView.text = status
             }
         }
     }
+
+    private fun profileBoard(assembler: Assembler, language: String, profile: ResolvedProfile, showName: Boolean): String =
+        try {
+            val text = BoardFormatter(language, CountdownStyle.fromConfig(profile.display.countdown))
+                .format(assembler.engine(profile.id).glance())
+            buildString {
+                if (showName) appendLine("[${profile.name}]")
+                text.journeys.forEach { journey ->
+                    appendLine(journey.title)
+                    journey.notes.forEach { appendLine("  $it") }
+                    journey.lines.forEach { line ->
+                        append("  ${line.time} ${line.delay.padEnd(3)} ${line.countdown}")
+                        if (line.unreachable) append("  ✗")
+                        appendLine()
+                        line.notes.forEach { appendLine("      $it") }
+                    }
+                    appendLine()
+                }
+                text.notes.forEach { appendLine(it) }
+            }
+        } catch (_: NoTimetableException) {
+            (if (showName) "[${profile.name}] " else "") + getString(R.string.timetable_missing)
+        } catch (error: Exception) {
+            (if (showName) "[${profile.name}] " else "") + (error.message ?: error.javaClass.simpleName)
+        }
 
     /** Системный диалог «добавить виджет на главный экран» (если лаунчер это умеет). */
     private fun requestPinWidget() {

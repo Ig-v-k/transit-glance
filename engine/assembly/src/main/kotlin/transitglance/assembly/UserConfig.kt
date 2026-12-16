@@ -15,20 +15,54 @@ import kotlinx.serialization.json.Json
 data class UserConfig(
     /** Язык текста подсказок в UI: ru, pl, en. */
     val language: String = "ru",
-    val timetable: TimetableConfig = TimetableConfig(),
+    /** Старый способ задать один GTFS-источник: используется, только если [sources] пуст. */
+    val timetable: TimetableConfig? = null,
+    /** Источники расписания (GTFS, таблицы линий). Пусто = один GTFS из [timetable] с id `gtfs`. */
+    val sources: List<SourceConfig> = emptyList(),
     val journeys: List<JourneyConfig> = emptyList(),
+    /** Настройки по умолчанию для всех профилей (профиль может переопределить любую из них). */
     val display: DisplayConfig = DisplayConfig(),
     val selector: SelectorConfig = SelectorConfig.All,
     val adjusters: List<AdjusterConfig> = emptyList(),
     val hints: List<HintConfig> = emptyList(),
+    /** Профили = что и как показывает конкретный виджет. Пусто = один профиль `default` со всеми поездками. */
+    val profiles: List<ProfileConfig> = emptyList(),
 ) {
+    /** Источники с учётом старого поля [timetable]. */
+    fun effectiveSources(): List<SourceConfig> = sources.ifEmpty { listOf((timetable ?: TimetableConfig()).toSource()) }
+
+    /** Id источника поездки: явный или первый. */
+    fun sourceOf(journey: JourneyConfig): String = journey.source ?: effectiveSources().first().id
+
+    fun effectiveProfiles(): List<ProfileConfig> = profiles.ifEmpty { listOf(ProfileConfig(DEFAULT_PROFILE)) }
+
+    /** Профиль по id; неизвестный или null = первый (виджет, добавленный до появления профилей). */
+    fun profile(profileId: String?): ProfileConfig =
+        effectiveProfiles().firstOrNull { it.id == profileId } ?: effectiveProfiles().first()
+
+    /** Итоговые настройки профиля: его значения поверх общих. */
+    fun resolve(profile: ProfileConfig): ResolvedProfile = ResolvedProfile(
+        id = profile.id,
+        name = profile.name.ifBlank { profile.id },
+        // Порядок поездок = порядок в профиле (так они стоят на виджете), иначе порядок списка journeys.
+        journeys = if (profile.journeys.isEmpty()) journeys else profile.journeys.mapNotNull { id -> journeys.firstOrNull { it.id == id } },
+        display = profile.display ?: display,
+        selector = profile.selector ?: selector,
+        adjusters = profile.adjusters ?: adjusters,
+        hints = profile.hints ?: hints,
+    )
+
     companion object {
+        const val DEFAULT_PROFILE = "default"
+
         @OptIn(ExperimentalSerializationApi::class)
         val json = Json {
             ignoreUnknownKeys = true
             prettyPrint = true
             classDiscriminator = "type"
             encodeDefaults = true
+            // null = «не задано» (например, профиль берёт общее значение): в JSON не пишем.
+            explicitNulls = false
             prettyPrintIndent = "  "
         }
 
@@ -51,8 +85,68 @@ data class TimetableConfig(
     val downloadOnlyOnWifi: Boolean = true,
 )
 
+/** Перевод старого поля `timetable` в источник. */
+fun TimetableConfig.toSource() = SourceConfig.Gtfs(
+    id = "gtfs", gtfsUrl = gtfsUrl, agencies = agencies, lines = lines, maxAgeDays = maxAgeDays,
+    refreshBeforeExpiryDays = refreshBeforeExpiryDays, downloadOnlyOnWifi = downloadOnlyOnWifi,
+)
+
 @Serializable
-data class JourneyConfig(val id: String, val label: String, val from: String, val to: String)
+sealed interface SourceConfig {
+    /** На него ссылаются поездки (`journeys[].source`). */
+    val id: String
+
+    /** GTFS-архив: скачивается и ужимается до поездок пользователя (ADR 0002). */
+    @Serializable @SerialName("gtfs")
+    data class Gtfs(
+        override val id: String = "gtfs",
+        val gtfsUrl: String = "https://mkuran.pl/gtfs/polish_trains.zip",
+        val agencies: List<String> = listOf("SKMT"),
+        val lines: List<String> = emptyList(),
+        val maxAgeDays: Long = 7,
+        val refreshBeforeExpiryDays: Long = 3,
+        val downloadOnlyOnWifi: Boolean = true,
+    ) : SourceConfig
+
+    /** Таблица линий (docs/TABLE-FORMAT.md): `builtin:<имя>` из приложения или https://... (ADR 0005). */
+    @Serializable @SerialName("table")
+    data class Table(
+        override val id: String = "table",
+        val url: String,
+        val maxAgeDays: Long = 7,
+        val downloadOnlyOnWifi: Boolean = false,
+    ) : SourceConfig
+}
+
+/** Поездка «от -> до». [source] = id источника; null = первый источник. */
+@Serializable
+data class JourneyConfig(val id: String, val label: String, val from: String, val to: String, val source: String? = null)
+
+/**
+ * Профиль: что и как показывает виджет. null = взять общее значение из корня конфига.
+ * [journeys] пусто = все поездки (из любых источников: поезд и автобус на одном виджете).
+ */
+@Serializable
+data class ProfileConfig(
+    val id: String,
+    val name: String = "",
+    val journeys: List<String> = emptyList(),
+    val display: DisplayConfig? = null,
+    val selector: SelectorConfig? = null,
+    val adjusters: List<AdjusterConfig>? = null,
+    val hints: List<HintConfig>? = null,
+)
+
+/** Профиль после подстановки общих значений: то, что реально показывается. */
+data class ResolvedProfile(
+    val id: String,
+    val name: String,
+    val journeys: List<JourneyConfig>,
+    val display: DisplayConfig,
+    val selector: SelectorConfig,
+    val adjusters: List<AdjusterConfig>,
+    val hints: List<HintConfig>,
+)
 
 @Serializable
 data class DisplayConfig(

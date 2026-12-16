@@ -1,5 +1,6 @@
 package transitglance.android
 
+import transitglance.text.CountdownStyle
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -44,9 +45,57 @@ class WidgetLayoutTest {
     }
 
     @Test
-    fun `narrow widget switches to compact texts`() {
-        assertTrue(WidgetLayout.forSize(heightDp = 108, widthDp = 172, configuredRows = 3).compactText)
-        assertFalse(WidgetLayout.forSize(heightDp = 108, widthDp = 360, configuredRows = 3).compactText)
+    fun `narrow column switches to compact texts`() {
+        assertTrue(WidgetLayout.forSize(heightDp = 108, widthDp = 172, configuredRows = 3, journeyCount = 2).compactText)
+        assertFalse(WidgetLayout.forSize(heightDp = 108, widthDp = 360, configuredRows = 3, journeyCount = 2).compactText)
+    }
+
+    @Test
+    fun `column is one widget cell and extra journeys are hidden`() {
+        val narrow = WidgetLayout.forSize(heightDp = 108, widthDp = 172, configuredRows = 3, journeyCount = 4)
+        val wide = WidgetLayout.forSize(heightDp = 108, widthDp = 360, configuredRows = 3, journeyCount = 4)
+
+        assertEquals(2 to 1, narrow.columns to narrow.gridRows, "2×1: две колонки, остальные «+2»")
+        assertEquals(2, narrow.visibleJourneys)
+        assertEquals(4, wide.columns)
+    }
+
+    @Test
+    fun `tall narrow widget moves journeys to a second row`() {
+        val layout = WidgetLayout.forSize(heightDp = 233, widthDp = 172, configuredRows = 3, journeyCount = 4)
+
+        assertEquals(2 to 2, layout.columns to layout.gridRows)
+        assertTrue(layout.showUpdatedAt)
+        assertTrue(layout.departureRows >= 2)
+    }
+
+    @Test
+    fun `fewer journeys than cells get wider columns`() {
+        val layout = WidgetLayout.forSize(heightDp = 108, widthDp = 360, configuredRows = 3, journeyCount = 2)
+
+        assertEquals(2, layout.columns)
+        assertEquals(CountdownStyle.SHORT, layout.fittingCountdown(CountdownStyle.SHORT))
+    }
+
+    @Test
+    fun `countdown gets shorter instead of the font when the column is narrow`() {
+        val narrow = WidgetLayout.forSize(heightDp = 108, widthDp = 172, configuredRows = 3, journeyCount = 2)
+
+        assertEquals(CountdownStyle.MINIMAL, narrow.fittingCountdown(CountdownStyle.SHORT))
+        assertEquals(CountdownStyle.MINIMAL, narrow.fittingCountdown(CountdownStyle.LONG))
+        assertEquals(CountdownStyle.NONE, narrow.fittingCountdown(CountdownStyle.NONE))
+    }
+
+    @Test
+    fun `one font size for all columns grows with the widget and stays in bounds`() {
+        val small = WidgetLayout.forSize(heightDp = 108, widthDp = 172, configuredRows = 3, journeyCount = 2)
+        val big = WidgetLayout.forSize(heightDp = 233, widthDp = 360, configuredRows = 3, journeyCount = 2)
+        val smallSp = small.departureTextSp(small.fittingCountdown(CountdownStyle.SHORT), withNote = true)
+        val bigSp = big.departureTextSp(big.fittingCountdown(CountdownStyle.SHORT), withNote = true)
+
+        assertTrue(smallSp in WidgetLayout.MIN_TEXT_SP..WidgetLayout.MAX_TEXT_SP, "small=$smallSp")
+        assertTrue(bigSp > smallSp, "big=$bigSp small=$smallSp")
+        assertTrue(bigSp <= WidgetLayout.MAX_TEXT_SP)
     }
 
     @Test

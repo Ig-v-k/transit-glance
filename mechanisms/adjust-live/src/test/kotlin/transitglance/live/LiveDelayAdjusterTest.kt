@@ -23,7 +23,7 @@ class LiveDelayAdjusterTest {
     """.trimIndent()
 
     private fun departure(tripId: String) = Departure(
-        "to-center", TripRef(tripId, LocalDate.of(2026, 12, 14), 3, 7), "S1", "Gdańsk Śródmieście",
+        "to-gdynia", TripRef(tripId, LocalDate.of(2026, 12, 14), 3, 7), "S1", "Gdynia Główna",
         now.withMinute(5), now.withMinute(20),
     )
 

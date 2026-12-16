@@ -11,10 +11,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class SelectorsTest {
-    private val przymorze = Stop("P", "Przymorze", GeoPoint(54.4006, 18.5765))
-    private val srodmiescie = Stop("S", "Śródmieście", GeoPoint(54.3466, 18.6442))
-    private val toCenter = Journey("to-center", "->S", przymorze, srodmiescie)
-    private val toHome = Journey("to-home", "->P", srodmiescie, przymorze)
+    private val gdanskMain = Stop("P", "Gdańsk Główny", GeoPoint(54.3556, 18.6440))
+    private val gdyniaMain = Stop("S", "Gdynia Główna", GeoPoint(54.5200, 18.5300))
+    private val toCenter = Journey("to-gdynia", "->S", gdanskMain, gdyniaMain)
+    private val toHome = Journey("to-gdansk", "->P", gdyniaMain, gdanskMain)
     private val journeys = listOf(toCenter, toHome)
 
     private fun at(hour: Int, location: GeoPoint? = null) =
@@ -23,8 +23,8 @@ class SelectorsTest {
     @Test
     fun `time of day picks rule window and falls back to all`() {
         val selector = TimeOfDaySelector(listOf(
-            TimeWindowRule(LocalTime.of(5, 0), LocalTime.of(13, 0), listOf("to-center")),
-            TimeWindowRule(LocalTime.of(13, 0), LocalTime.of(23, 0), listOf("to-home")),
+            TimeWindowRule(LocalTime.of(5, 0), LocalTime.of(13, 0), listOf("to-gdynia")),
+            TimeWindowRule(LocalTime.of(13, 0), LocalTime.of(23, 0), listOf("to-gdansk")),
         ))
 
         assertEquals(listOf(toCenter), selector.select(journeys, at(8)))
@@ -36,7 +36,7 @@ class SelectorsTest {
     fun `nearest origin uses location and falls back without it`() {
         val selector = NearestOriginSelector(maxDistanceMeters = 1500.0)
 
-        assertEquals(listOf(toHome), selector.select(journeys, at(8, GeoPoint(54.3480, 18.6430))))
+        assertEquals(listOf(toHome), selector.select(journeys, at(8, GeoPoint(54.5190, 18.5310))))
         assertEquals(journeys, selector.select(journeys, at(8, null)))
         assertEquals(journeys, selector.select(journeys, at(8, GeoPoint(52.23, 21.01))))
     }

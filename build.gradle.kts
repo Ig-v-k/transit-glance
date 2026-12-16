@@ -14,6 +14,7 @@ val coveredModules = listOf(
     ":engine:core",
     ":engine:assembly",
     ":mechanisms:source-gtfs",
+    ":mechanisms:source-table",
     ":mechanisms:adjust-live",
     ":mechanisms:adjust-manual",
     ":mechanisms:select-journey",

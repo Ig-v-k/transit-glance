@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Виджет: блоки поездок добавляются кодом (widget_journey.xml), внизу общие подсказки. -->
+<!-- Виджет: ряды (widget_row.xml) с блоками поездок (widget_journey.xml) добавляются кодом, внизу общие подсказки. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -16,7 +16,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:orientation="horizontal" />
+        android:orientation="vertical" />
 
     <TextView
         android:id="@+id/widget_footer"

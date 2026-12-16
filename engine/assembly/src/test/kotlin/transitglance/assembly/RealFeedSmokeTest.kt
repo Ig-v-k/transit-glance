@@ -19,9 +19,9 @@ class RealFeedSmokeTest {
         val dataDir = Files.createTempDirectory("tg-real").toFile()
         val localZipUrl = File(gtfsPath).toURI().toString()
         val http = HttpGet { url, _ -> URL(url).openStream() }
-        val config = Defaults.skmPrzymorzeSrodmiescie.copy(
-            timetable = Defaults.skmPrzymorzeSrodmiescie.timetable.copy(gtfsUrl = localZipUrl),
-            adjusters = Defaults.skmPrzymorzeSrodmiescie.adjusters.map { adjuster ->
+        val config = Defaults.firstRun.copy(
+            sources = listOf(SourceConfig.Gtfs(id = Defaults.SKM_SOURCE, gtfsUrl = localZipUrl)),
+            adjusters = Defaults.firstRun.adjusters.map { adjuster ->
                 if (adjuster is AdjusterConfig.Live) adjuster.copy(enabled = System.getenv("TG_REAL_LIVE") == "1") else adjuster
             },
         )
@@ -30,7 +30,7 @@ class RealFeedSmokeTest {
         assembler.updateTimetable()
         val board = assembler.engine().glance()
 
-        println("timetable.json: ${assembler.timetableFile.length()} bytes")
+        println("timetable: ${assembler.timetableFile(SourceConfig.Gtfs(id = Defaults.SKM_SOURCE)).length()} bytes")
         board.journeys.forEach { journeyBoard ->
             println(journeyBoard.journey.label)
             journeyBoard.departures.forEach { departure ->

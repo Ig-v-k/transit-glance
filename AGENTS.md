@@ -38,7 +38,7 @@
 ## Коммиты
 
 `<область>: <что сделано>`, например `hints: подсказка о последнем поезде`. Области: `core`, `assembly`,
-`gtfs`, `live`, `manual`, `select`, `hints`, `text`, `android`, `docs`, `build`.
+`gtfs`, `table`, `live`, `manual`, `select`, `hints`, `text`, `android`, `docs`, `build`, `tools`.
 Агент не делает push: владелец переносит изменения (git bundle) и публикует на GitHub сам.
 CI: `.github/workflows/` (ADR 0004).
 
