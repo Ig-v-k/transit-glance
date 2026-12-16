@@ -7,5 +7,5 @@ plugins {
 
 dependencies {
     implementation(project(":engine:core"))
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 }
