@@ -15,7 +15,10 @@
 | APK (debug) | `gradlew :ui:android:assembleDebug` |
 | Android lint | `gradlew :ui:android:lintDebug` |
 | Покрытие (JVM-модули) | `gradlew koverXmlReport koverLog`, HTML: `gradlew koverHtmlReport` → `build/reports/kover/html` |
-| Релиз APK на GitHub | версия в `ui/android/build.gradle.kts` + `CHANGELOG.md`, затем тег `vX.Y.Z` |
+| Релиз APK на GitHub | версия в `ui/android/build.gradle.kts` + `CHANGELOG.md`, затем `git tag vX.Y.Z` и `git push origin vX.Y.Z` |
+
+После отправки тега workflow соберёт release APK, создаст GitHub Release и приложит APK к нему.
+Тег должен совпадать с `versionName` без начальной `v` (например, `versionName = "0.4.0"` → `v0.4.0`).
 
 ## Дымовой тест на реальных данных
 
