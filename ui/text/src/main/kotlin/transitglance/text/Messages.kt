@@ -25,6 +25,7 @@ object Messages {
         "updated-at" to "обновлено {time}",
         "hidden-journeys" to "ещё {count}: растяни виджет",
         "hidden-journeys-short" to "+{count}",
+        "background-restricted" to "Батарея «ограничено»: виджет не обновляется",
     )
     private val pl = mapOf(
         "in-minutes" to "za {minutes} min",
@@ -49,6 +50,7 @@ object Messages {
         "updated-at" to "aktualizacja {time}",
         "hidden-journeys" to "jeszcze {count}: rozciągnij widżet",
         "hidden-journeys-short" to "+{count}",
+        "background-restricted" to "Bateria «ograniczona»: widżet się nie odświeża",
     )
     private val en = mapOf(
         "in-minutes" to "in {minutes} min",
@@ -73,6 +75,7 @@ object Messages {
         "updated-at" to "updated {time}",
         "hidden-journeys" to "{count} more: widen the widget",
         "hidden-journeys-short" to "+{count}",
+        "background-restricted" to "Battery «restricted»: widget does not update",
     )
     private val languages = mapOf("ru" to ru, "pl" to pl, "en" to en)
 

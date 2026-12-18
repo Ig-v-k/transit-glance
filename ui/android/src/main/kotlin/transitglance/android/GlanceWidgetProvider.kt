@@ -25,7 +25,8 @@ import java.util.concurrent.Executors
 /**
  * Виджет главного экрана. Ничего не нужно нажимать: обновляется раз в минуту
  * (не будит телефон: RTC-будильник срабатывает, когда экран включён).
- * Нажатие на виджет открывает настройки.
+ * Как часто на деле, решает Android (корзины фона): [BackgroundPolicy], статус на экране приложения.
+ * Нажатие на виджет открывает настройки; кнопка в углу — обновить сейчас.
  */
 class GlanceWidgetProvider : AppWidgetProvider() {
 
@@ -36,7 +37,21 @@ class GlanceWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_TICK) refreshAsync(context) else super.onReceive(context, intent)
+        when (intent.action) {
+            ACTION_TICK -> refreshAsync(context)
+            ACTION_REFRESH -> {
+                // Кнопка тускнеет, пока считается табло (живые опоздания могут идти секунды).
+                showRefreshing(context)
+                WidgetScheduler.scheduleMinuteTicks(context)
+                refreshAsync(context)
+            }
+            // Обновление APK снимает будильники приложения: поставить заново, не дожидаясь onUpdate.
+            Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                WidgetScheduler.scheduleMinuteTicks(context)
+                refreshAsync(context)
+            }
+            else -> super.onReceive(context, intent)
+        }
     }
 
     /** Пользователь изменил размер виджета: перерисовать под новый размер. */
@@ -65,6 +80,11 @@ class GlanceWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_TICK = "transitglance.android.TICK"
+        const val ACTION_REFRESH = "transitglance.android.REFRESH"
+        /** Размер кнопки «обновить» (widget_glance.xml): под неё отступ у заголовка последней колонки. */
+        private const val REFRESH_BUTTON_DP = 16
+        private const val REFRESHING_ALPHA = 70
+        private const val OPAQUE_ALPHA = 255
         private val executor = Executors.newSingleThreadExecutor()
 
         /** Попросить все виджеты перерисоваться (после смены настроек или нового расписания). */
@@ -78,6 +98,12 @@ class GlanceWidgetProvider : AppWidgetProvider() {
             if (widgetIds.isEmpty()) return
             val config = AndroidPlatform.loadConfig(context)
             val assembler = AndroidPlatform.assembler(context, config)
+            // Пользователь сам выбрал «Батарея: ограничено» — виджет почти не обновляется: сказать об этом на нём.
+            val restrictedNote = if (AndroidPlatform.backgroundState(context) == BackgroundState.RESTRICTED) {
+                listOf(Messages.text(config.language, "background-restricted"))
+            } else {
+                emptyList()
+            }
             // Табло считается один раз на профиль, а раскладка своя для каждого виджета (размеры разные).
             val boards = HashMap<String, Result<Board>>()
             for (widgetId in widgetIds) {
@@ -97,11 +123,15 @@ class GlanceWidgetProvider : AppWidgetProvider() {
                         // Не влезает отсчёт в колонку — короче формат, а не мельче шрифт.
                         val countdown = layout.fittingCountdown(CountdownStyle.fromConfig(profile.display.countdown))
                         val formatter = BoardFormatter(config.language, countdown, layout.compactText)
-                        boardViews(context, formatter.format(board), layout, countdown, config.language)
+                        boardViews(context, formatter.format(board), layout, countdown, config.language, restrictedNote)
                     },
                     onFailure = { error -> messageViews(context, error.message ?: error.javaClass.simpleName) },
                 )
                 views.setOnClickPendingIntent(R.id.widget_root, openAppIntent(context))
+                views.setViewVisibility(R.id.widget_refresh, if (profile.display.refreshButton) View.VISIBLE else View.GONE)
+                // Лаунчер применяет новые RemoteViews к уже показанным view: тусклость от showRefreshing снимать явно.
+                views.setInt(R.id.widget_refresh, "setImageAlpha", OPAQUE_ALPHA)
+                views.setOnClickPendingIntent(R.id.widget_refresh, refreshIntent(context))
                 manager.updateAppWidget(widgetId, views)
             }
         }
@@ -126,16 +156,29 @@ class GlanceWidgetProvider : AppWidgetProvider() {
          * на всех. Строка «Выходи через» резервируется во всех блоках, если она есть хоть в одном: иначе соседние
          * колонки разной высоты. Не поместившиеся поездки — «+N» внизу.
          */
-        private fun boardViews(context: Context, text: BoardText, layout: WidgetLayout, countdown: CountdownStyle, language: String): RemoteViews {
+        private fun boardViews(
+            context: Context,
+            text: BoardText,
+            layout: WidgetLayout,
+            countdown: CountdownStyle,
+            language: String,
+            warnings: List<String>,
+        ): RemoteViews {
             val root = RemoteViews(context.packageName, R.layout.widget_glance)
             root.removeAllViews(R.id.widget_journeys)
             val visible = text.journeys.take(layout.visibleJourneys)
             val hidden = text.journeys.size - visible.size
             val withNote = layout.showJourneyNote && visible.any { it.notes.isNotEmpty() }
             val textSp = layout.departureTextSp(countdown, withNote)
-            for (rowJourneys in visible.chunked(layout.columns)) {
+            val refreshButtonPx = (REFRESH_BUTTON_DP * context.resources.displayMetrics.density).toInt()
+            visible.chunked(layout.columns).forEachIndexed { rowIndex, rowJourneys ->
                 val row = RemoteViews(context.packageName, R.layout.widget_row)
-                for (journey in rowJourneys) row.addView(R.id.widget_row, journeyBlock(context, journey, layout, withNote, textSp))
+                rowJourneys.forEachIndexed { columnIndex, journey ->
+                    val block = journeyBlock(context, journey, layout, withNote, textSp)
+                    // Правый верхний угол занят кнопкой «обновить»: заголовок под ней обрезается раньше.
+                    if (rowIndex == 0 && columnIndex == layout.columns - 1) block.setViewPadding(R.id.journey_title, 0, 0, refreshButtonPx, 0)
+                    row.addView(R.id.widget_row, block)
+                }
                 // Пустые блоки держат ширину колонок, если в последнем ряду поездок меньше.
                 repeat(layout.columns - rowJourneys.size) { row.addView(R.id.widget_row, RemoteViews(context.packageName, R.layout.widget_journey)) }
                 root.addView(R.id.widget_journeys, row)
@@ -145,7 +188,7 @@ class GlanceWidgetProvider : AppWidgetProvider() {
             } else {
                 emptyList()
             }
-            val footer = hiddenNote + text.notes + if (layout.showUpdatedAt) listOf(text.generatedAt) else emptyList()
+            val footer = warnings + hiddenNote + text.notes + if (layout.showUpdatedAt) listOf(text.generatedAt) else emptyList()
             root.setTextViewText(R.id.widget_footer, footer.joinToString(" · "))
             root.setViewVisibility(R.id.widget_footer, if (footer.isEmpty()) View.GONE else View.VISIBLE)
             return root
@@ -192,8 +235,25 @@ class GlanceWidgetProvider : AppWidgetProvider() {
             val root = RemoteViews(context.packageName, R.layout.widget_glance)
             root.removeAllViews(R.id.widget_journeys)
             root.setTextViewText(R.id.widget_footer, message)
+            // Прошлое табло могло скрыть footer, а view переиспользуются (см. OPAQUE_ALPHA).
+            root.setViewVisibility(R.id.widget_footer, View.VISIBLE)
             return root
         }
+
+        private fun showRefreshing(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val views = RemoteViews(context.packageName, R.layout.widget_glance)
+            views.setInt(R.id.widget_refresh, "setImageAlpha", REFRESHING_ALPHA)
+            for (widgetId in manager.getAppWidgetIds(ComponentName(context, GlanceWidgetProvider::class.java))) {
+                manager.partiallyUpdateAppWidget(widgetId, views)
+            }
+        }
+
+        private fun refreshIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+            context, 2,
+            Intent(context, GlanceWidgetProvider::class.java).setAction(ACTION_REFRESH),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
 
         private fun openAppIntent(context: Context): PendingIntent = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java),
@@ -202,7 +262,10 @@ class GlanceWidgetProvider : AppWidgetProvider() {
     }
 }
 
-/** Ежеминутное обновление виджета без пробуждения телефона. */
+/**
+ * Ежеминутное обновление виджета без пробуждения телефона. Ставится при onUpdate, по кнопке «обновить»,
+ * после обновления APK и при открытии приложения (повторная постановка заменяет прежний будильник).
+ */
 object WidgetScheduler {
     private const val MINUTE_MILLIS = 60_000L
 

@@ -8,7 +8,17 @@
     <string name="update_timetable">Обновить расписание</string>
     <string name="updating">Скачиваю расписание…</string>
     <string name="update_done">Расписание обновлено</string>
-    <string name="update_failed">Не удалось обновить: %1$s</string>
+    <string name="update_failed_title">Не удалось обновить расписание</string>
+    <string name="copy">Копировать</string>
+    <string name="config_invalid_title">Ошибка в конфиге (не сохранён)</string>
+    <string name="refresh_widget">Обновить</string>
+    <string name="background_label">Обновление виджета</string>
+    <string name="background_unlimited">Каждую минуту, пока экран включён: оптимизация батареи для приложения снята. При выключенном экране виджет не обновляется и батарею не тратит.</string>
+    <string name="background_active_for_now">Сейчас каждую минуту, потому что приложение недавно открыто. Примерно через час без открытия Android начнёт обновлять виджет реже (раз в 6–30 минут). Кнопка «обновить» в углу виджета обновляет сразу и снова включает ежеминутное обновление на час.</string>
+    <string name="background_throttled">Android экономит батарею и обновляет виджет реже раза в минуту (раз в 6–30 минут). Чтобы каждую минуту — сними оптимизацию батареи для приложения.</string>
+    <string name="background_restricted">Батарея для приложения: «Ограничено». Виджет почти не обновляется. Поменяй на «Оптимизировано» или «Без ограничений» в настройках приложения → Батарея.</string>
+    <string name="background_allow">Обновлять каждую минуту (снять оптимизацию батареи)</string>
+    <string name="background_settings">Настройки батареи приложения</string>
     <string name="selector_label">Какое направление показывать (по умолчанию для всех профилей)</string>
     <string name="selector_all">Оба направления</string>
     <string name="selector_time">По времени суток (утром туда, после 13:00 обратно)</string>
@@ -29,7 +39,6 @@
     <string name="advanced_label">Полный конфиг (JSON, те же настройки: docs/CONFIG.md)</string>
     <string name="save">Сохранить</string>
     <string name="saved">Сохранено</string>
-    <string name="config_invalid">Ошибка в конфиге: %1$s</string>
     <string name="timetable_status">Расписание: до %1$s, скачано %2$s</string>
     <string name="timetable_table_status">таблица %1$s, действует с %2$s</string>
     <string name="timetable_missing">Расписание ещё не скачано</string>

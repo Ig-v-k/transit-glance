@@ -57,6 +57,7 @@ class ProfilesAndCompactConfigTest {
             gap 40
             profile bus "Автобус"
               countdown long
+              refresh-button off
               leave-in bus-to-gdansk=6
             """.trimIndent(),
         )
@@ -64,7 +65,7 @@ class ProfilesAndCompactConfigTest {
 
         assertEquals("→ Gdańsk, D.A.", config.journeys.single().label)
         assertEquals("pks", config.sourceOf(config.journeys.single()))
-        assertEquals(DisplayConfig(departuresPerJourney = 2, countdown = "long"), bus.display)
+        assertEquals(DisplayConfig(departuresPerJourney = 2, countdown = "long", refreshButton = false), bus.display)
         assertEquals(listOf<HintConfig>(HintConfig.LeaveIn(walkMinutes = mapOf("bus-to-gdansk" to 6L))), bus.hints)
     }
 
