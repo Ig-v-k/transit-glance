@@ -28,12 +28,18 @@ data class JourneyText(val journeyId: String, val title: String, val lines: List
 
 data class BoardText(val journeys: List<JourneyText>, val notes: List<String>, val generatedAt: String)
 
-/** Как писать «сколько осталось»: для узких экранов нужен короткий вариант. */
+/**
+ * Как писать «сколько осталось»: для узких экранов нужен короткий вариант.
+ * Порядок = от длинного к короткому: виджет укорачивает формат по этому порядку (WidgetLayout.fittingCountdown).
+ * Имена = значения `display.countdown` (DisplayConfig.COUNTDOWN_STYLES, сверяет тест в ui/android).
+ */
 enum class CountdownStyle(val messageCode: String?) {
     /** «через 9 мин» */
     LONG("in-minutes"),
     /** «9 мин» */
     SHORT("in-minutes-short"),
+    /** «9 м»: единица одной буквой, но ещё читается как минуты */
+    TINY("in-minutes-tiny"),
     /** «9′» */
     MINIMAL("in-minutes-minimal"),
     /** не показывать */
@@ -48,6 +54,8 @@ enum class CountdownStyle(val messageCode: String?) {
 /**
  * Переводит [Board] в текст. Не знает ни Android, ни консоли.
  * [compact] = узкий экран: подсказки берутся в коротком варианте («<код>-short»), если он есть.
+ * При отсчёте [CountdownStyle.TINY] и короче сначала ищется вариант «<код>-tiny» («Выходи через 7 мин» → «7 м»),
+ * чтобы подсказка и рейсы писали минуты одинаково.
  */
 class BoardFormatter(
     private val language: String,
@@ -77,8 +85,11 @@ class BoardFormatter(
     }
 
     fun text(hint: Hint): String {
-        val shortCode = "${hint.code}-short"
-        val code = if (compact && Messages.has(language, shortCode)) shortCode else hint.code
+        val variants = buildList {
+            if (compact && countdownStyle >= CountdownStyle.TINY) add("${hint.code}-tiny")
+            if (compact) add("${hint.code}-short")
+        }
+        val code = variants.firstOrNull { Messages.has(language, it) } ?: hint.code
         return Messages.text(language, code, hint.args)
     }
 

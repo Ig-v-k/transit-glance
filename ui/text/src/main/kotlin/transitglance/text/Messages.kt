@@ -5,11 +5,13 @@ object Messages {
     private val ru = mapOf(
         "in-minutes" to "через {minutes} мин",
         "in-minutes-short" to "{minutes} мин",
+        "in-minutes-tiny" to "{minutes} м",
         "in-minutes-minimal" to "{minutes}′",
         "now" to "сейчас",
         "leave-in" to "Выходи через {minutes} мин",
         "leave-now" to "Выходи сейчас!",
         "leave-in-short" to "{minutes} мин.",
+        "leave-in-tiny" to "{minutes} м",
         "leave-now-short" to "Выходи!",
         "unreachable" to "не успеть",
         "gap" to "дальше перерыв {minutes} мин",
@@ -23,15 +25,18 @@ object Messages {
         "updated-at" to "обновлено {time}",
         "hidden-journeys" to "ещё {count}: растяни виджет",
         "hidden-journeys-short" to "+{count}",
+        "background-restricted" to "Батарея «ограничено»: виджет не обновляется",
     )
     private val pl = mapOf(
         "in-minutes" to "za {minutes} min",
         "in-minutes-short" to "{minutes} min",
+        "in-minutes-tiny" to "{minutes} m",
         "in-minutes-minimal" to "{minutes}′",
         "now" to "teraz",
         "leave-in" to "Wyjdź za {minutes} min",
         "leave-now" to "Wychodź teraz!",
         "leave-in-short" to "{minutes} min.",
+        "leave-in-tiny" to "{minutes} m",
         "leave-now-short" to "Wychodź!",
         "unreachable" to "nie zdążysz",
         "gap" to "potem przerwa {minutes} min",
@@ -45,15 +50,18 @@ object Messages {
         "updated-at" to "aktualizacja {time}",
         "hidden-journeys" to "jeszcze {count}: rozciągnij widżet",
         "hidden-journeys-short" to "+{count}",
+        "background-restricted" to "Bateria «ograniczona»: widżet się nie odświeża",
     )
     private val en = mapOf(
         "in-minutes" to "in {minutes} min",
         "in-minutes-short" to "{minutes} min",
+        "in-minutes-tiny" to "{minutes} m",
         "in-minutes-minimal" to "{minutes}′",
         "now" to "now",
         "leave-in" to "Leave in {minutes} min",
         "leave-now" to "Leave now!",
         "leave-in-short" to "{minutes} min.",
+        "leave-in-tiny" to "{minutes} m",
         "leave-now-short" to "Leave!",
         "unreachable" to "too late",
         "gap" to "then {minutes} min gap",
@@ -67,6 +75,7 @@ object Messages {
         "updated-at" to "updated {time}",
         "hidden-journeys" to "{count} more: widen the widget",
         "hidden-journeys-short" to "+{count}",
+        "background-restricted" to "Battery «restricted»: widget does not update",
     )
     private val languages = mapOf("ru" to ru, "pl" to pl, "en" to en)
 

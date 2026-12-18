@@ -13,7 +13,7 @@ import transitglance.text.CountdownStyle
  * заголовок + 1 рейс → «обновлено HH:mm» → «Выходи через N мин» → ещё рейсы → подсказки под рейсами.
  *
  * Шрифт рейсов один на весь виджет ([departureTextSp]): соседние колонки одинаковые. Не влезает
- * отсчёт — укорачивается формат («13 мин» → «13′» → без отсчёта), а не шрифт (решение владельца).
+ * отсчёт — укорачивается формат («13 мин» → «13 м» → «13′» → без отсчёта), а не шрифт (решение владельца).
  */
 data class WidgetLayout(
     /** Сколько рейсов на поездку. */
@@ -85,6 +85,7 @@ data class WidgetLayout(
         fun lineChars(style: CountdownStyle): Int = when (style) {
             CountdownStyle.LONG -> 18
             CountdownStyle.SHORT -> 13
+            CountdownStyle.TINY -> 11
             CountdownStyle.MINIMAL -> 10
             CountdownStyle.NONE -> 6
         }

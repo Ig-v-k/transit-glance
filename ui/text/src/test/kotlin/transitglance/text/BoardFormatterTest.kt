@@ -42,6 +42,16 @@ class BoardFormatterTest {
     }
 
     @Test
+    fun `tiny countdown writes minutes with one letter in departures and in the compact leave hint`() {
+        val narrow = BoardFormatter("ru", CountdownStyle.TINY, compact = true).format(board).journeys.single()
+        val wide = BoardFormatter("ru", CountdownStyle.TINY).format(board).journeys.single()
+
+        assertEquals("9 м", narrow.lines.single().countdown)
+        assertEquals(listOf("7 м"), narrow.notes)
+        assertEquals(listOf("Выходи через 7 мин"), wide.notes)
+    }
+
+    @Test
     fun `hint without short variant keeps full text in compact mode`() {
         val gapBoard = board.copy(hints = listOf(Hint("gap", journey.id, "T1", mapOf("minutes" to "40"))))
 

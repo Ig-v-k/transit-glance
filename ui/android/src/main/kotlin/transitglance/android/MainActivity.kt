@@ -50,7 +50,10 @@ class MainActivity : Activity() {
 
     private lateinit var boardView: TextView
     private lateinit var statusView: TextView
+    private lateinit var backgroundView: TextView
+    private lateinit var backgroundButton: Button
     private lateinit var selectorSpinner: Spinner
+    private lateinit var countdownSpinner: Spinner
     private lateinit var liveCheckBox: CheckBox
     private lateinit var liveWifiCheckBox: CheckBox
     private lateinit var manualMinutesInput: EditText
@@ -63,7 +66,14 @@ class MainActivity : Activity() {
         showConfig(AndroidPlatform.loadConfig(this))
         refreshBoard()
         TimetableUpdateJob.schedule(this)
+        WidgetScheduler.scheduleMinuteTicks(this)
         if (!AndroidPlatform.assembler(this).hasAllTimetables()) updateTimetable()
+    }
+
+    /** Вернулись из настроек батареи: показать новое состояние. */
+    override fun onResume() {
+        super.onResume()
+        showBackgroundState()
     }
 
     private fun buildLayout(): View {
@@ -84,6 +94,11 @@ class MainActivity : Activity() {
             setText(R.string.update_timetable)
             setOnClickListener { updateTimetable() }
         })
+        column.addView(label(R.string.background_label))
+        backgroundView = TextView(this).apply { textSize = 13f }
+        backgroundButton = Button(this)
+        column.addView(backgroundView)
+        column.addView(backgroundButton)
 
         column.addView(label(R.string.selector_label))
         selectorSpinner = Spinner(this).apply {
@@ -99,6 +114,11 @@ class MainActivity : Activity() {
             }
         }
         column.addView(selectorSpinner)
+        column.addView(label(R.string.countdown_label))
+        countdownSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, CountdownStyle.entries.map(::countdownSample))
+        }
+        column.addView(countdownSpinner)
         liveCheckBox = CheckBox(this).apply { setText(R.string.live_label) }
         liveWifiCheckBox = CheckBox(this).apply { setText(R.string.live_wifi_label) }
         column.addView(liveCheckBox)
@@ -155,6 +175,60 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * Как часто Android даёт обновлять виджет и кнопка, чтобы это изменить: снять оптимизацию батареи
+     * (системный диалог) или вернуть/поменять её в настройках приложения (там же «Батарея: ограничено»).
+     */
+    private fun showBackgroundState() {
+        val state = AndroidPlatform.backgroundState(this)
+        backgroundView.setText(
+            when (state) {
+                BackgroundState.UNLIMITED -> R.string.background_unlimited
+                BackgroundState.ACTIVE_FOR_NOW -> R.string.background_active_for_now
+                BackgroundState.THROTTLED -> R.string.background_throttled
+                BackgroundState.RESTRICTED -> R.string.background_restricted
+            },
+        )
+        val asksForExemption = state == BackgroundState.ACTIVE_FOR_NOW || state == BackgroundState.THROTTLED
+        backgroundButton.setText(if (asksForExemption) R.string.background_allow else R.string.background_settings)
+        backgroundButton.setOnClickListener { if (asksForExemption) requestBatteryExemption() else openAppSettings() }
+    }
+
+    private fun requestBatteryExemption() {
+        val intent = android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+            .setData(android.net.Uri.parse("package:$packageName"))
+        // Некоторые прошивки не показывают диалог: тогда общий список оптимизации батареи.
+        runCatching { startActivity(intent) }
+            .onFailure { startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+    }
+
+    private fun openAppSettings() {
+        startActivity(
+            android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(android.net.Uri.parse("package:$packageName")),
+        )
+    }
+
+    /** Длинный текст (ошибка, инструкция): в диалоге его можно прочитать целиком и скопировать, в тосте — нет. */
+    private fun showLongMessage(title: Int, message: String) {
+        val text = TextView(this).apply {
+            this.text = message
+            setTextIsSelectable(true)
+            textSize = 14f
+            val padding = (20 * resources.displayMetrics.density).toInt()
+            setPadding(padding, padding / 2, padding, 0)
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(ScrollView(this).apply { addView(text) })
+            .setPositiveButton(android.R.string.ok, null)
+            .setNeutralButton(R.string.copy) { _, _ ->
+                getSystemService(android.content.ClipboardManager::class.java)
+                    ?.setPrimaryClip(android.content.ClipData.newPlainText("message", message))
+            }
+            .show()
+    }
+
     private fun label(textId: Int) = TextView(this).apply {
         setText(textId)
         setPadding(0, (12 * resources.displayMetrics.density).toInt(), 0, 0)
@@ -167,6 +241,7 @@ class MainActivity : Activity() {
             is SelectorConfig.Nearest -> "nearest"
         }
         selectorSpinner.setSelection(selectorKeys.indexOf(selectorKey))
+        countdownSpinner.setSelection(CountdownStyle.fromConfig(config.display.countdown).ordinal)
         val live = config.adjusters.filterIsInstance<AdjusterConfig.Live>().firstOrNull()
         liveCheckBox.isChecked = live?.enabled == true
         liveWifiCheckBox.isChecked = live?.onlyOnWifi == true
@@ -197,7 +272,15 @@ class MainActivity : Activity() {
                     is AdjusterConfig.Manual -> adjuster.copy(enabled = true, minutes = manualMinutes)
                 }
             }
-        applyConfig(config.copy(selector = selector, adjusters = adjusters))
+        val countdown = CountdownStyle.entries[countdownSpinner.selectedItemPosition].name.lowercase()
+        applyConfig(config.copy(selector = selector, adjusters = adjusters, display = config.display.copy(countdown = countdown)))
+    }
+
+    /** Пункт списка форматов: как выглядит отсчёт «9 минут» на языке конфига. */
+    private fun countdownSample(style: CountdownStyle): String {
+        val language = AndroidPlatform.loadConfig(this).language
+        val sample = style.messageCode?.let { code -> transitglance.text.Messages.text(language, code, mapOf("minutes" to "9")) }
+        return sample?.let { "«$it»" } ?: getString(R.string.countdown_none)
     }
 
     private fun saveJsonConfig() = saveEditedConfig { UserConfig.parse(configEditor.text.toString()) }
@@ -209,7 +292,7 @@ class MainActivity : Activity() {
         val config = try {
             parse().also { config -> validateTables(config) }
         } catch (error: Exception) {
-            Toast.makeText(this, getString(R.string.config_invalid, error.message), Toast.LENGTH_LONG).show()
+            showLongMessage(R.string.config_invalid_title, error.message ?: error.javaClass.simpleName)
             return
         }
         applyConfig(config)
@@ -299,7 +382,7 @@ class MainActivity : Activity() {
             }
             mainHandler.post {
                 if (names.isEmpty()) {
-                    Toast.makeText(this, R.string.no_table_sources, Toast.LENGTH_LONG).show()
+                    showLongMessage(R.string.show_stops, getString(R.string.no_table_sources))
                     return@post
                 }
                 android.app.AlertDialog.Builder(this)
@@ -322,15 +405,19 @@ class MainActivity : Activity() {
     private fun updateTimetable(onlyStale: Boolean = false) {
         statusView.setText(R.string.updating)
         executor.execute {
-            val message = try {
+            val failure = try {
                 val assembler = AndroidPlatform.assembler(this)
                 if (onlyStale) assembler.updateStaleTimetables() else assembler.updateTimetable()
-                getString(R.string.update_done)
+                null
             } catch (error: Exception) {
-                getString(R.string.update_failed, error.message ?: error.javaClass.simpleName)
+                error.message ?: error.javaClass.simpleName
             }
             mainHandler.post {
-                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                if (failure == null) {
+                    Toast.makeText(this, R.string.update_done, Toast.LENGTH_SHORT).show()
+                } else {
+                    showLongMessage(R.string.update_failed_title, failure)
+                }
                 GlanceWidgetProvider.requestRefresh(this)
                 refreshBoard()
             }
@@ -395,7 +482,7 @@ class MainActivity : Activity() {
         if (widgetManager?.isRequestPinAppWidgetSupported == true) {
             widgetManager.requestPinAppWidget(android.content.ComponentName(this, GlanceWidgetProvider::class.java), null, null)
         } else {
-            Toast.makeText(this, R.string.add_widget_manually, Toast.LENGTH_LONG).show()
+            showLongMessage(R.string.add_widget, getString(R.string.add_widget_manually))
         }
     }
 

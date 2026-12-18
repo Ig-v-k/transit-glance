@@ -15,7 +15,7 @@
 | APK (debug) | `gradlew :ui:android:assembleDebug` |
 | Android lint | `gradlew :ui:android:lintDebug` |
 | Покрытие (JVM-модули) | `gradlew koverXmlReport koverLog`, HTML: `gradlew koverHtmlReport` → `build/reports/kover/html` |
-| Релиз APK на GitHub | версия в `ui/android/build.gradle.kts` + `CHANGELOG.md`, затем тег `vX.Y.Z` |
+| Релиз APK на GitHub | После попадания изменений в `main`: проверить совпадение версии в `ui/android/build.gradle.kts` и `CHANGELOG.md`, затем создать и отправить тег `vX.Y.Z` (`git tag vX.Y.Z`; `git push origin vX.Y.Z`). Workflow `release` соберёт APK и создаст GitHub Release. |
 
 ## Дымовой тест на реальных данных
 
@@ -32,9 +32,12 @@ TG_REAL_GTFS=/tmp/pt.zip TG_REAL_LIVE=1 ./gradlew :engine:assembly:test --tests 
 ```bash
 emulator -avd <имя> -no-window -no-audio
 adb install -r ui/android/build/outputs/apk/debug/android-debug.apk
-adb shell am start -n transitglance.android/.MainActivity
+adb shell am start -n transitglance.android.dev/transitglance.android.MainActivity
 adb shell uiautomator dump /sdcard/ui.xml && adb shell cat /sdcard/ui.xml   # текст на экране
 ```
+
+Debug-сборка — отдельное приложение `transitglance.android.dev` («Transit Glance dev»): ставится на свой телефон
+рядом с рабочей версией (у той другая подпись), не трогая её конфиг и виджеты. Release остаётся `transitglance.android`.
 
 В Git Bash перед `adb shell ... /sdcard/...` нужно `export MSYS_NO_PATHCONV=1`.
 

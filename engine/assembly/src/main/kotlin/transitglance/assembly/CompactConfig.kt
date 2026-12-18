@@ -81,6 +81,7 @@ object CompactConfig {
         "rows ${display.departuresPerJourney}",
         "countdown ${display.countdown}",
         "ahead ${display.lookaheadHours}",
+        "refresh-button " + if (display.refreshButton) "on" else "off",
     )
 
     private fun formatSelector(selector: SelectorConfig): String = when (selector) {
@@ -209,10 +210,17 @@ object CompactConfig {
                 }
                 "rows" -> section.display = display(section).copy(departuresPerJourney = int(rest, keyword))
                 "countdown" -> {
-                    if (rest !in setOf("long", "short", "minimal", "none")) fail("countdown: long, short, minimal или none")
+                    if (rest !in DisplayConfig.COUNTDOWN_STYLES) fail("countdown: ${DisplayConfig.COUNTDOWN_STYLES.joinToString(", ")}")
                     section.display = display(section).copy(countdown = rest)
                 }
                 "ahead" -> section.display = display(section).copy(lookaheadHours = long(rest, keyword))
+                "refresh-button" -> section.display = display(section).copy(
+                    refreshButton = when (rest) {
+                        "on" -> true
+                        "off" -> false
+                        else -> fail("refresh-button: on или off")
+                    },
+                )
                 "select" -> section.selector = parseSelector(rest)
                 "live", "shift" -> (section.adjusters ?: mutableListOf<AdjusterConfig>().also { section.adjusters = it }) +=
                     parseAdjuster(keyword, tokens(rest))

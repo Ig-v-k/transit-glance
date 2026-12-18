@@ -1,6 +1,10 @@
 package transitglance.android
 
 import android.Manifest
+import android.app.ActivityManager
+import android.app.usage.UsageStatsManager
+import android.os.Build
+import android.os.PowerManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
@@ -67,6 +71,15 @@ object AndroidPlatform {
         File(context.filesDir, WIDGETS_FILE).writeText(
             UserConfig.json.encodeToString(MapSerializer(String.serializer(), String.serializer()), profiles),
         )
+    }
+
+    /** Ограничивает ли Android фоновые обновления виджета ([BackgroundPolicy]). */
+    fun backgroundState(context: Context): BackgroundState {
+        val ignoresOptimizations = context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return BackgroundPolicy.state(ignoresOptimizations, null)
+        val bucket = context.getSystemService(UsageStatsManager::class.java)?.appStandbyBucket
+        val backgroundRestricted = context.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted == true
+        return BackgroundPolicy.state(ignoresOptimizations, bucket, backgroundRestricted)
     }
 
     fun assembler(context: Context, config: UserConfig = loadConfig(context)): Assembler {
