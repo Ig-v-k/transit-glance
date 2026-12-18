@@ -54,7 +54,7 @@ profile bus "Автобус PKS"
 | `source <id> gtfs <url> [agencies=A,B] [lines=1,2] [max-age=7] [refresh-before=3] [any-network]` | GTFS-источник; без `any-network` качается только по Wi-Fi |
 | `source <id> table <builtin:имя\|https://…> [max-age=7] [wifi-only]` | таблица линий: встроенная (`builtin:pks-starogard`) или по адресу |
 | `journey <id> [источник] "от" > "до" ["надпись"]` | поездка; без источника — первый; без надписи — «→ до» |
-| `rows N` · `countdown long\|short\|minimal\|none` · `ahead H` | сколько рейсов, формат отсчёта, часов вперёд |
+| `rows N` · `countdown long\|short\|tiny\|minimal\|none` · `ahead H` | сколько рейсов, формат отсчёта, часов вперёд |
 | `select all` · `select time 07:00-13:00 a b days=MONDAY,FRIDAY; 13:00-07:00 c` · `select nearest 2000` | выбор направления; запасной вариант через `\|`: `select nearest 2000 \| time … \| all` |
 | `live on\|off [wifi-only] [cache=5] [timeout=6] [agencies=SKMT] [url=…]` | живые опоздания |
 | `shift N [journeys=a,b] [07:00-09:00] [off]` | ручная поправка в минутах; можно несколько строк |
@@ -137,7 +137,7 @@ GTFS-источник без поездок не скачивается. Изм�
 |---|---|
 | `departuresPerJourney` | сколько рейсов максимум (маленький виджет покажет меньше, если не помещаются) |
 | `lookaheadHours` | на сколько часов вперёд искать рейсы |
-| `countdown` | «сколько осталось»: `long` («через 9 мин»), `short` («9 мин», по умолчанию), `minimal` («9′»), `none` |
+| `countdown` | «сколько осталось»: `long` («через 9 мин»), `short` («9 мин», по умолчанию), `tiny` («9 м»), `minimal` («9′»), `none`. Общий формат выбирается и на экране приложения; узкий виджет укорачивает его сам в этом же порядке. При `tiny` и короче узкий виджет пишет и подсказку «7 м» вместо «7 мин.» |
 
 ### `selector`: какое направление показывать без нажатий
 ```json

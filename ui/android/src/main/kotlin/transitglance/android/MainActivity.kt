@@ -51,6 +51,7 @@ class MainActivity : Activity() {
     private lateinit var boardView: TextView
     private lateinit var statusView: TextView
     private lateinit var selectorSpinner: Spinner
+    private lateinit var countdownSpinner: Spinner
     private lateinit var liveCheckBox: CheckBox
     private lateinit var liveWifiCheckBox: CheckBox
     private lateinit var manualMinutesInput: EditText
@@ -99,6 +100,11 @@ class MainActivity : Activity() {
             }
         }
         column.addView(selectorSpinner)
+        column.addView(label(R.string.countdown_label))
+        countdownSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, CountdownStyle.entries.map(::countdownSample))
+        }
+        column.addView(countdownSpinner)
         liveCheckBox = CheckBox(this).apply { setText(R.string.live_label) }
         liveWifiCheckBox = CheckBox(this).apply { setText(R.string.live_wifi_label) }
         column.addView(liveCheckBox)
@@ -167,6 +173,7 @@ class MainActivity : Activity() {
             is SelectorConfig.Nearest -> "nearest"
         }
         selectorSpinner.setSelection(selectorKeys.indexOf(selectorKey))
+        countdownSpinner.setSelection(CountdownStyle.fromConfig(config.display.countdown).ordinal)
         val live = config.adjusters.filterIsInstance<AdjusterConfig.Live>().firstOrNull()
         liveCheckBox.isChecked = live?.enabled == true
         liveWifiCheckBox.isChecked = live?.onlyOnWifi == true
@@ -197,7 +204,15 @@ class MainActivity : Activity() {
                     is AdjusterConfig.Manual -> adjuster.copy(enabled = true, minutes = manualMinutes)
                 }
             }
-        applyConfig(config.copy(selector = selector, adjusters = adjusters))
+        val countdown = CountdownStyle.entries[countdownSpinner.selectedItemPosition].name.lowercase()
+        applyConfig(config.copy(selector = selector, adjusters = adjusters, display = config.display.copy(countdown = countdown)))
+    }
+
+    /** Пункт списка форматов: как выглядит отсчёт «9 минут» на языке конфига. */
+    private fun countdownSample(style: CountdownStyle): String {
+        val language = AndroidPlatform.loadConfig(this).language
+        val sample = style.messageCode?.let { code -> transitglance.text.Messages.text(language, code, mapOf("minutes" to "9")) }
+        return sample?.let { "«$it»" } ?: getString(R.string.countdown_none)
     }
 
     private fun saveJsonConfig() = saveEditedConfig { UserConfig.parse(configEditor.text.toString()) }

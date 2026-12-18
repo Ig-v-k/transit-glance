@@ -152,9 +152,14 @@ data class ResolvedProfile(
 data class DisplayConfig(
     val departuresPerJourney: Int = 3,
     val lookaheadHours: Long = 24,
-    /** Формат «сколько осталось»: long («через 9 мин»), short («9 мин»), minimal («9′»), none. */
+    /** Формат «сколько осталось»: long («через 9 мин»), short («9 мин»), tiny («9 м»), minimal («9′»), none. */
     val countdown: String = "short",
-)
+) {
+    companion object {
+        /** Допустимые значения [countdown], от длинного к короткому (= CountdownStyle в ui/text). */
+        val COUNTDOWN_STYLES = listOf("long", "short", "tiny", "minimal", "none")
+    }
+}
 
 @Serializable
 sealed interface SelectorConfig {

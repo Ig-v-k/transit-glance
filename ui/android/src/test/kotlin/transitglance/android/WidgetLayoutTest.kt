@@ -1,5 +1,6 @@
 package transitglance.android
 
+import transitglance.assembly.DisplayConfig
 import transitglance.text.CountdownStyle
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -81,9 +82,18 @@ class WidgetLayoutTest {
     fun `countdown gets shorter instead of the font when the column is narrow`() {
         val narrow = WidgetLayout.forSize(heightDp = 108, widthDp = 172, configuredRows = 3, journeyCount = 2)
 
-        assertEquals(CountdownStyle.MINIMAL, narrow.fittingCountdown(CountdownStyle.SHORT))
-        assertEquals(CountdownStyle.MINIMAL, narrow.fittingCountdown(CountdownStyle.LONG))
+        assertEquals(CountdownStyle.TINY, narrow.fittingCountdown(CountdownStyle.SHORT))
+        assertEquals(CountdownStyle.TINY, narrow.fittingCountdown(CountdownStyle.LONG))
+        assertEquals(CountdownStyle.MINIMAL, narrow.fittingCountdown(CountdownStyle.MINIMAL))
         assertEquals(CountdownStyle.NONE, narrow.fittingCountdown(CountdownStyle.NONE))
+    }
+
+    @Test
+    fun `config countdown values are exactly the countdown styles in the same order`() {
+        assertEquals(
+            DisplayConfig.COUNTDOWN_STYLES,
+            CountdownStyle.entries.map { it.name.lowercase() },
+        )
     }
 
     @Test

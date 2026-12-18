@@ -209,7 +209,7 @@ object CompactConfig {
                 }
                 "rows" -> section.display = display(section).copy(departuresPerJourney = int(rest, keyword))
                 "countdown" -> {
-                    if (rest !in setOf("long", "short", "minimal", "none")) fail("countdown: long, short, minimal или none")
+                    if (rest !in DisplayConfig.COUNTDOWN_STYLES) fail("countdown: ${DisplayConfig.COUNTDOWN_STYLES.joinToString(", ")}")
                     section.display = display(section).copy(countdown = rest)
                 }
                 "ahead" -> section.display = display(section).copy(lookaheadHours = long(rest, keyword))
