@@ -15,7 +15,7 @@
 | APK (debug) | `gradlew :ui:android:assembleDebug` |
 | Android lint | `gradlew :ui:android:lintDebug` |
 | Покрытие (JVM-модули) | `gradlew koverXmlReport koverLog`, HTML: `gradlew koverHtmlReport` → `build/reports/kover/html` |
-| Релиз APK на GitHub | версия в `ui/android/build.gradle.kts` + `CHANGELOG.md`, затем тег `vX.Y.Z` |
+| Релиз APK на GitHub | После попадания изменений в `main`: проверить совпадение версии в `ui/android/build.gradle.kts` и `CHANGELOG.md`, затем создать и отправить тег `vX.Y.Z` (`git tag vX.Y.Z`; `git push origin vX.Y.Z`). Workflow `release` соберёт APK и создаст GitHub Release. |
 
 ## Дымовой тест на реальных данных
 
