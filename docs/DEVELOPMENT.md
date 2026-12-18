@@ -32,9 +32,12 @@ TG_REAL_GTFS=/tmp/pt.zip TG_REAL_LIVE=1 ./gradlew :engine:assembly:test --tests 
 ```bash
 emulator -avd <имя> -no-window -no-audio
 adb install -r ui/android/build/outputs/apk/debug/android-debug.apk
-adb shell am start -n transitglance.android/.MainActivity
+adb shell am start -n transitglance.android.dev/transitglance.android.MainActivity
 adb shell uiautomator dump /sdcard/ui.xml && adb shell cat /sdcard/ui.xml   # текст на экране
 ```
+
+Debug-сборка — отдельное приложение `transitglance.android.dev` («Transit Glance dev»): ставится на свой телефон
+рядом с рабочей версией (у той другая подпись), не трогая её конфиг и виджеты. Release остаётся `transitglance.android`.
 
 В Git Bash перед `adb shell ... /sdcard/...` нужно `export MSYS_NO_PATHCONV=1`.
 

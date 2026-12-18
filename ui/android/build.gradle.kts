@@ -14,12 +14,20 @@ android {
         targetSdk = 35
         versionCode = 4
         versionName = "0.4.0"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
     }
 
     // Встроенные таблицы линий (docs/TABLE-FORMAT.md): data/tables/*.json -> assets/tables/*.json.
     sourceSets["main"].assets.srcDir(rootProject.file("data"))
 
     buildTypes {
+        // Debug ставится рядом с основным приложением (другой id и подпись): проверка на своём телефоне
+        // без удаления рабочей версии и её конфига.
+        debug {
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            manifestPlaceholders["appLabel"] = "Transit Glance dev"
+        }
         release {
             isMinifyEnabled = false
             // Подпись: пока debug-ключом, чтобы APK можно было поставить на свой телефон (docs/ANDROID.md).
