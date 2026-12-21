@@ -23,7 +23,25 @@ if [ -z "$apksigner" ]; then
   exit 1
 fi
 
-actual="$("$apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d '\r')"
+if ! certificate_details="$("$apksigner" verify --print-certs "$apk" 2>&1)"; then
+  echo "::error::Не удалось проверить подпись APK:" >&2
+  printf '%s\n' "$certificate_details" >&2
+  exit 1
+fi
+
+actual="$(printf '%s\n' "$certificate_details" |
+  awk 'tolower($0) ~ /certificate sha-256 digest:/ {
+    sub(/^.*digest:[[:space:]]*/, "")
+    gsub(/[[:space:]\r]/, "")
+    print tolower($0)
+    exit
+  }')"
+if [ -z "$actual" ]; then
+  echo "::error::Не удалось извлечь SHA-256 сертификата из вывода apksigner:" >&2
+  printf '%s\n' "$certificate_details" >&2
+  exit 1
+fi
+
 if [ "$actual" != "$expected" ]; then
   echo "::error::APK подписан не ключом релиза: $actual, ожидался $expected (docs/RELEASE-SIGNING.md)" >&2
   exit 1
