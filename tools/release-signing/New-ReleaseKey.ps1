@@ -8,11 +8,15 @@
     2. SHA-256 сертификата записывается в ui/android/release-certificate.sha256 (его проверяет release-workflow).
     3. Через gh ставятся секреты TG_RELEASE_KEYSTORE_BASE64 и TG_RELEASE_STORE_PASSWORD (без -SkipSecrets).
     Пароль вводится в скрипт и в чат/коммиты не попадает. Keystore и пароль сохрани в менеджере паролей.
+    -GeneratePassword: случайный пароль в файл <keystore>.password.txt (без ввода с клавиатуры).
+    -SkipSecrets: вместо gh пишет <keystore>.base64.txt — вставить в секреты на сайте GitHub, затем удалить.
 
 .EXAMPLE
     ./tools/release-signing/New-ReleaseKey.ps1
 .EXAMPLE
     ./tools/release-signing/New-ReleaseKey.ps1 -SkipSecrets -KeystorePath D:\keys\tg.jks
+.EXAMPLE
+    ./tools/release-signing/New-ReleaseKey.ps1 -GeneratePassword -SkipSecrets   # без gh: секреты через сайт
 #>
 [CmdletBinding()]
 param(
@@ -22,6 +26,7 @@ param(
     [string]$CertificateFile = (Join-Path $PSScriptRoot '..\..\ui\android\release-certificate.sha256'),
     # Для автоматизации и проверки скрипта; без него пароль спрашивается дважды.
     [securestring]$Password,
+    [switch]$GeneratePassword,
     [switch]$SkipSecrets
 )
 $ErrorActionPreference = 'Stop'
@@ -53,6 +58,19 @@ function Read-Password {
     }
 }
 
+function New-RandomPassword {
+    # 32 символа [A-Za-z0-9]: удобно копировать в форму секрета, ~190 бит.
+    $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+    $bytes = New-Object byte[] 32
+    $generator = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $generator.GetBytes($bytes) } finally { $generator.Dispose() }
+    -join ($bytes | ForEach-Object { $alphabet[$_ % $alphabet.Length] })
+}
+
+$utf8 = New-Object Text.UTF8Encoding $false
+$passwordFile = "$KeystorePath.password.txt"
+$base64File = "$KeystorePath.base64.txt"
+
 if (Test-Path $KeystorePath) {
     throw "Keystore уже есть: $KeystorePath. Новый ключ сломает обновления; удали файл вручную, только если он не использовался."
 }
@@ -61,13 +79,19 @@ if (-not $SkipSecrets -and -not (Get-Command gh -ErrorAction SilentlyContinue)) 
     throw 'gh (GitHub CLI) не найден: установи и выполни gh auth login, или запусти с -SkipSecrets.'
 }
 
-if ($Password) {
+if ($GeneratePassword) {
+    $passwordText = New-RandomPassword
+} elseif ($Password) {
     $passwordText = ConvertTo-PlainText $Password
     if ($passwordText.Length -lt 8) { throw 'Пароль короче 8 символов.' }
 } else {
     $passwordText = Read-Password
 }
 New-Item -ItemType Directory -Force -Path (Split-Path $KeystorePath) | Out-Null
+if ($GeneratePassword) {
+    [IO.File]::WriteAllText($passwordFile, $passwordText, $utf8)
+    Write-Host "Пароль записан в $passwordFile (на экран не выводится)"
+}
 $env:TG_KEYTOOL_PASSWORD = $passwordText
 try {
     & $keytool -genkeypair -keystore $KeystorePath -storetype PKCS12 -alias $KeyAlias -keyalg RSA -keysize 4096 `
@@ -85,7 +109,7 @@ if (-not ($fingerprintLine -match $fingerprintPattern)) { throw 'Не найде
 $fingerprint = ($Matches[1] -replace ':', '').ToLowerInvariant()
 
 $header = @(Get-Content $CertificateFile -Encoding UTF8 | Where-Object { $_ -match '^\s*#' })
-[IO.File]::WriteAllText((Resolve-Path $CertificateFile), (($header + $fingerprint) -join "`n") + "`n", (New-Object Text.UTF8Encoding $false))
+[IO.File]::WriteAllText((Resolve-Path $CertificateFile), (($header + $fingerprint) -join "`n") + "`n", $utf8)
 Write-Host "Отпечаток записан в $CertificateFile : $fingerprint"
 
 if (-not $SkipSecrets) {
@@ -94,6 +118,13 @@ if (-not $SkipSecrets) {
     gh secret set TG_RELEASE_STORE_PASSWORD -R $Repository --body $passwordText
     if ($LASTEXITCODE -ne 0) { throw 'gh secret set TG_RELEASE_STORE_PASSWORD не удался' }
     Write-Host "Секреты TG_RELEASE_KEYSTORE_BASE64 и TG_RELEASE_STORE_PASSWORD записаны в $Repository"
+} else {
+    [IO.File]::WriteAllText($base64File, [Convert]::ToBase64String([IO.File]::ReadAllBytes($KeystorePath)), $utf8)
+    Write-Host "Секреты не поставлены (-SkipSecrets). На сайте: $Repository -> Settings -> Secrets and variables -> Actions:"
+    Write-Host "  TG_RELEASE_KEYSTORE_BASE64 = содержимое $base64File"
+    $passwordSource = if ($GeneratePassword) { "содержимое $passwordFile" } else { 'твой пароль' }
+    Write-Host "  TG_RELEASE_STORE_PASSWORD  = $passwordSource"
+    Write-Host 'Потом удали текстовые файлы (keystore и пароль уже в менеджере паролей).'
 }
 
 Write-Host ''

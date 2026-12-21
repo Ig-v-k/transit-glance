@@ -1,3 +1,4 @@
 # SHA-256 сертификата постоянного ключа релиза (ADR 0007, docs/RELEASE-SIGNING.md).
 # Release-workflow не выпускает APK, подписанный другим ключом. Строку ниже пишет
 # tools/release-signing/New-ReleaseKey.ps1; отпечаток не секрет.
+dc3c6bbe4104d63ec9d540d21719005e122dfd7b19f68c5016c23dbe4545bf62

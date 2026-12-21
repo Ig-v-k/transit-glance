@@ -5,26 +5,33 @@
 
 | Что | Где |
 |---|---|
-| Keystore (секрет) | у владельца вне репозитория, по умолчанию `%USERPROFILE%\.transit-glance\transit-glance-release.jks` |
+| Keystore (секрет) | вне репозитория: `%USERPROFILE%\.transit-glance\transit-glance-release.jks` на машине сборки + менеджер паролей |
 | Пароль (секрет) | менеджер паролей владельца |
 | Секреты CI | `TG_RELEASE_KEYSTORE_BASE64` (keystore в base64), `TG_RELEASE_STORE_PASSWORD` |
 | Отпечаток (не секрет) | `ui/android/release-certificate.sha256`, проверяет `tools/release-signing/check-apk-certificate.sh` |
 | Alias ключа | `transit-glance` (пароль ключа = пароль keystore, PKCS12) |
 
-## Один раз: создать ключ (👤 владелец)
+## Один раз: создать ключ
 
-Нужны JDK 17+ (или jbr из Android Studio) и `gh auth login`. В корне клона, на свежем `main`:
+**Сделано 2026-12-21** на машине сборки (отпечаток `dc3c6bbe…` уже в репозитории). Как это делается:
 
 ```powershell
-./tools/release-signing/New-ReleaseKey.ps1
+# нужен JDK 17+ (jbr из Android Studio); на машине без JDK ключ не создать — создавать там, где собирается APK
+./tools/release-signing/New-ReleaseKey.ps1 -GeneratePassword -SkipSecrets   # секреты потом через сайт GitHub
+./tools/release-signing/New-ReleaseKey.ps1                                  # или: пароль с клавиатуры, секреты через gh
 ```
 
-Скрипт спросит пароль дважды, создаст keystore (существующий не перезаписывает), запишет отпечаток в
-`ui/android/release-certificate.sha256` и поставит оба секрета в `Ig-v-k/transit-glance`.
+Скрипт создаёт keystore (существующий не перезаписывает) и пишет отпечаток в `ui/android/release-certificate.sha256`.
+С `-GeneratePassword` пароль — в `<keystore>.password.txt`, с `-SkipSecrets` keystore в base64 — в `<keystore>.base64.txt`.
 
-1. Сохранить keystore и пароль в менеджере паролей (и копию вне компьютера). **Потеря = переустановка у всех.**
-2. Закоммитить отпечаток: `git commit -am "build: отпечаток ключа релиза" && git push`.
-3. Выпустить версию из `ui/android/build.gradle.kts` (`versionName`): `git tag v0.5.2 && git push origin v0.5.2`.
+Дальше (👤 владелец, JDK и `gh` не нужны):
+
+1. GitHub → `Ig-v-k/transit-glance` → Settings → Secrets and variables → Actions → New repository secret:
+   `TG_RELEASE_KEYSTORE_BASE64` = содержимое `.base64.txt`, `TG_RELEASE_STORE_PASSWORD` = содержимое `.password.txt`.
+2. Сохранить `transit-glance-release.jks` и пароль в менеджере паролей, затем удалить оба `.txt`.
+   **Потеря ключа или пароля = переустановка у всех.**
+3. Влить ветку в `main`, push, выпустить версию из `ui/android/build.gradle.kts` (`versionName`):
+   `git tag v0.5.2 && git push origin v0.5.2`.
 4. Workflow `release` должен быть зелёным, шаг «check APK certificate»: «Подпись APK совпадает с ключом релиза».
 
 Без секретов или с другим ключом workflow падает, и Release не создаётся.
