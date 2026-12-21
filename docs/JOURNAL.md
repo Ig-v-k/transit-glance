@@ -2,6 +2,29 @@
 
 Новая запись сверху. Формат: дата, кто, что сделано, решения, проверка, что дальше.
 
+## 2026-12-21 — Claude (сессия 5): постоянный ключ подписи релиза (ADR 0007)
+
+**Запрос владельца:** 0.5.1 не ставится — Obtainium `failedConflicts`, вручную ошибка обновления.
+
+**Причина (проверено):** телефон, `adb install -r` → `INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not
+match`. Release подписывался debug-ключом, а раннер CI каждый раз генерирует новый: `apksigner` на APK из
+Releases — 0.4.0 и 0.5.1 оба `CN=Android Debug`, но SHA-256 разные.
+
+**Сделано (ветка `build/release-signing` от `main` v0.5.1):** Gradle берёт ключ из `TG_RELEASE_*` (без них —
+debug, как раньше); release-workflow собирает keystore из секретов и падает без них;
+`tools/release-signing/check-apk-certificate.sh` сверяет SHA-256 APK с `ui/android/release-certificate.sha256`;
+`tools/release-signing/New-ReleaseKey.ps1` — создать ключ, записать отпечаток, поставить секреты через `gh`.
+`docs/RELEASE-SIGNING.md`, ADR 0007, версия 0.5.2.
+
+**Проверка:** скрипт ключа на временном keystore в PowerShell 7 и 5.1 (отпечаток записан, повторный запуск
+отказывается перезаписать); base64 туда-обратно байт в байт; `gradlew test :ui:android:assembleRelease` с
+тестовым ключом из env → проверка отпечатка зелёная; APK 0.5.1 из Releases → проверка падает; пустой файл
+отпечатка → падает с понятной ошибкой; без env release подписан debug, `assembleDebug`, `lintDebug` зелёные.
+Workflow на GitHub не запускался (нет push отсюда). Телефон не трогали: стоит 0.4.0 из Obtainium.
+
+**Дальше:** владельцу — задача 36 (`docs/RELEASE-SIGNING.md`): ключ, секреты, отпечаток, тег v0.5.2,
+переустановка на телефоне.
+
 ## 2026-12-18 — Copilot: исправление сборки с AGP 9, подготовка v0.5.1
 
 **Причина:** GitHub Actions для тега `v0.5.0` упал при применении `org.jetbrains.kotlin.android`: AGP 9 уже включает

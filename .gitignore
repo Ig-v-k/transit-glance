@@ -10,3 +10,6 @@ data/*
 # ...кроме встроенных таблиц линий (docs/TABLE-FORMAT.md)
 !data/tables/
 *.zip
+# Ключи подписи релиза не храним в репозитории (docs/RELEASE-SIGNING.md)
+*.jks
+*.keystore

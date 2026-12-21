@@ -8,7 +8,8 @@ $env:JAVA_HOME = "$env:LOCALAPPDATA\Programs\Android Studio\jbr"   # любой 
 ```
 
 APK: `ui/android/build/outputs/apk/release/android-release.apk`
-(подписан debug-ключом: для личного телефона этого достаточно; для Google Play нужен свой ключ, см. ROADMAP).
+(без ключа релиза подписан debug-ключом этого компьютера и не ставится поверх версии из Releases;
+постоянный ключ и переход на него: `docs/RELEASE-SIGNING.md`, ADR 0007).
 
 Нужен Android SDK: путь в `local.properties` (`sdk.dir=...`) или `ANDROID_HOME`.
 Без SDK модуль `ui:android` просто не подключается, остальное собирается и тестируется.

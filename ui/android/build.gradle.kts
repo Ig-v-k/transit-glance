@@ -11,13 +11,26 @@ android {
         applicationId = "transitglance.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.5.1"
+        versionCode = 7
+        versionName = "0.5.2"
         manifestPlaceholders["appLabel"] = "@string/app_name"
     }
 
     // Встроенные таблицы линий (docs/TABLE-FORMAT.md): data/tables/*.json -> assets/tables/*.json.
     sourceSets["main"].assets.srcDir(rootProject.file("data"))
+
+    // Постоянный ключ релиза (ADR 0007, docs/RELEASE-SIGNING.md): из переменных окружения, на CI — из секретов.
+    // Без TG_RELEASE_KEYSTORE release подписывается debug-ключом: такой APK не обновит установленный релиз.
+    val releaseKeystore = providers.environmentVariable("TG_RELEASE_KEYSTORE").orNull
+    if (releaseKeystore != null) {
+        signingConfigs.create("release") {
+            val storePasswordValue = providers.environmentVariable("TG_RELEASE_STORE_PASSWORD").orNull
+            storeFile = file(releaseKeystore)
+            storePassword = storePasswordValue
+            keyAlias = providers.environmentVariable("TG_RELEASE_KEY_ALIAS").orNull ?: "transit-glance"
+            keyPassword = providers.environmentVariable("TG_RELEASE_KEY_PASSWORD").orNull ?: storePasswordValue
+        }
+    }
 
     buildTypes {
         // Debug ставится рядом с основным приложением (другой id и подпись): проверка на своём телефоне
@@ -29,8 +42,7 @@ android {
         }
         release {
             isMinifyEnabled = false
-            // Подпись: пока debug-ключом, чтобы APK можно было поставить на свой телефон (docs/ANDROID.md).
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
