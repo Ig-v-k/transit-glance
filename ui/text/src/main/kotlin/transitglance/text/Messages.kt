@@ -77,7 +77,7 @@ object Messages {
         "hidden-journeys-short" to "+{count}",
         "background-restricted" to "Battery «restricted»: widget does not update",
     )
-    private val languages = mapOf("ru" to ru, "pl" to pl, "en" to en)
+    internal val languages = mapOf("ru" to ru, "pl" to pl, "en" to en)
 
     /** Есть ли текст для кода (например, короткий вариант «<код>-short»). */
     fun has(language: String, code: String): Boolean = languages[language]?.containsKey(code) == true || en.containsKey(code)

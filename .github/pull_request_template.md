@@ -6,4 +6,5 @@
 
 - [ ] `./gradlew test` зелёный, новая логика покрыта тестом
 - [ ] Android затронут: `./gradlew :ui:android:assembleDebug`, виджет проверен на эмуляторе (2×1, 4×1, 4×2)
-- [ ] Документация: CONFIG / ARCHITECTURE / ADR / CHANGELOG / ROADMAP / JOURNAL
+- [ ] Документация: CONFIG / ARCHITECTURE / ADR / CHANGELOG / ROADMAP / IDEAS / JOURNAL
+- [ ] Нет личных данных: своих станций, маршрутов, координат (в тексте и на снимках)

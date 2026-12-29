@@ -32,6 +32,9 @@ include(":mechanisms:hints")
 // UI: общий текстовый слой и конкретные интерфейсы.
 include(":ui:text")
 
+// Проверка правил проекта (зависимости модулей, документация): только тесты, в приложение не попадает.
+include(":quality:project-rules")
+
 // Android собирается только при наличии Android SDK (local.properties или ANDROID_HOME).
 val androidSdkAvailable = file("local.properties").exists() ||
     System.getenv("ANDROID_HOME") != null || System.getenv("ANDROID_SDK_ROOT") != null

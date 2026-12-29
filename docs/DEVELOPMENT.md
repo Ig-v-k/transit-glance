@@ -4,7 +4,7 @@
 
 - JDK 17+ (подойдёт JBR из Android Studio: `%LOCALAPPDATA%\Programs\Android Studio\jbr`).
 - Android SDK (platform 35) — только для модуля `ui:android`.
-- Gradle не нужен: `gradlew` / `gradlew.bat` скачает 8.11.1.
+- Gradle не нужен: `gradlew` / `gradlew.bat` скачает нужную версию (`gradle/wrapper/gradle-wrapper.properties`).
 
 ## Команды
 
@@ -13,6 +13,7 @@
 | Все тесты | `gradlew test` |
 | Тесты одного модуля | `gradlew :mechanisms:hints:test` |
 | APK (debug) | `gradlew :ui:android:assembleDebug` |
+| Правила проекта и документации | `gradlew :quality:project-rules:test` |
 | Android lint | `gradlew :ui:android:lintDebug` |
 | Покрытие (JVM-модули) | `gradlew koverXmlReport koverLog`, HTML: `gradlew koverHtmlReport` → `build/reports/kover/html` |
 | Релиз APK на GitHub | После попадания изменений в `main`: проверить совпадение версии в `ui/android/build.gradle.kts` и `CHANGELOG.md`, затем создать и отправить тег `vX.Y.Z` (`git tag vX.Y.Z`; `git push origin vX.Y.Z`). Workflow `release` соберёт APK и создаст GitHub Release. |

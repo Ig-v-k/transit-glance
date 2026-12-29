@@ -25,7 +25,7 @@
      ui/android (виджет + экран настроек)
 ```
 
-Правила (проверяются ревью, см. AGENTS.md):
+Правила (проверяет `:quality:project-rules`, см. AGENTS.md):
 
 1. `core` ни от чего не зависит.
 2. Механизм зависит только от `core` (и при необходимости от `kotlinx-serialization`).
@@ -60,7 +60,7 @@ GlanceEngine.glance()
 
 `lookbehind` нужен, чтобы поезд, который по плану уже ушёл, но опаздывает, остался на табло.
 
-## Источники и профили (v0.4)
+## Источники и профили
 
 - `UserConfig.sources`: несколько источников (GTFS, таблица линий). Поездка ссылается на источник по id.
 - `UserConfig.profiles`: профиль = поездки + переопределения `display`/`selector`/`adjusters`/`hints`.
@@ -74,6 +74,7 @@ GlanceEngine.glance()
 | Файл | Что | Кто пишет |
 |---|---|---|
 | `config.json` | конфиг пользователя (`UserConfig`) | экран настроек |
+| `config.previous.json` | конфиг до замены файлом («Вернуть прежний конфиг») | `ShareSection` |
 | `widgets.json` | id виджета -> id профиля | `WidgetConfigActivity` |
 | `data/timetable-<id>.json` | компактное расписание GTFS-источника (~350 КБ) только для поездок пользователя (до v0.4: `timetable.json`, переименовывается сам) | `TimetableUpdater` |
 | `data/table-<id>.json` | таблица линий, скачанная по `https://` (встроенные `builtin:` читаются из assets) | `StopTableStore` |
@@ -87,6 +88,8 @@ GlanceEngine.glance()
   срабатывает, когда экран включён). Работа в фоне через `goAsync()` + однопоточный executor.
 - `TimetableUpdateJob`: `JobScheduler`, раз в ~12 ч при подходящей сети; качает, только если расписание устарело.
 - `MainActivity`: табло всех профилей + быстрые настройки + компактный текст + полный JSON + список остановок таблиц.
+- `ShareSection`: «поделиться рейсом» (`DepartureShareFormatter`, ui/text), «поделиться конфигом» и «открыть»
+  (`SharedConfig`, assembly). `ConfigFileProvider` отдаёт копию конфига выбранному приложению (ADR 0008).
 - `WidgetConfigActivity`: выбор профиля для виджета (при добавлении и «Настроить»).
 - `AndroidPlatform`: адаптеры Android -> порты (`HttpGet`, `LocationProvider`, состояние сети) и хранение конфига.
 

@@ -9,7 +9,7 @@
 
 [![Release](https://img.shields.io/github/v/release/Ig-v-k/transit-glance?sort=semver)](https://github.com/Ig-v-k/transit-glance/releases/latest)
 [![APK downloads](https://img.shields.io/github/downloads/Ig-v-k/transit-glance/total?label=APK%20downloads)](https://github.com/Ig-v-k/transit-glance/releases)
-[![Kotlin 2.0](https://img.shields.io/badge/kotlin-2.0-7f52ff?logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Kotlin 2.5](https://img.shields.io/badge/kotlin-2.5-7f52ff?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Android 8.0+](https://img.shields.io/badge/android-8.0%2B%20(API%2026)-3ddc84?logo=android&logoColor=white)](docs/ANDROID.md)
 [![JDK 17 | 21](https://img.shields.io/badge/jdk-17%20%7C%2021-informational?logo=openjdk)](https://github.com/Ig-v-k/transit-glance/actions/workflows/ci.yml)
 [![Runtime dependencies: 1](https://img.shields.io/badge/runtime%20dependencies-1-brightgreen)](docs/adr/0003-android-without-extra-libraries.md)
@@ -37,7 +37,7 @@ modular Kotlin engine.*
 └──────────────────────────────────────────────┘
 ```
 
-## Что умеет (v0.4)
+## Что умеет
 
 | Механизм | Что делает | Настройка |
 |---|---|---|
@@ -48,6 +48,7 @@ modular Kotlin engine.*
 | Живые опоздания | подгружает опоздания из интернета (выключено по умолчанию) | `adjusters[type=live]` |
 | Ручная поправка | «+2 минуты ко всем» или только в часы пик | `adjusters[type=manual]` |
 | Подсказки | «выходи через N мин», «не успеть», «дальше перерыв 40 мин», «расписание кончается» | `hints` |
+| Поделиться | рейс — строкой в мессенджер; весь конфиг — файлом, другой человек открывает его у себя | экран приложения |
 
 Все механизмы независимы: каждый включается, выключается и настраивается отдельно (`docs/CONFIG.md`).
 На телефоне всё настраивается компактным текстом: `journey bus-to-gdansk pks "Pruszcz Gd., Matejki" > "Gdańsk, D.A."`.
@@ -67,8 +68,9 @@ modular Kotlin engine.*
 | [docs/HOWTO-new-mechanism.md](docs/HOWTO-new-mechanism.md) | как добавить механизм или UI |
 | [docs/DATA-SOURCES.md](docs/DATA-SOURCES.md) | откуда данные, лицензии, форматы |
 | [docs/TABLE-FORMAT.md](docs/TABLE-FORMAT.md) | формат таблицы линий (перевозчики без GTFS) |
-| [docs/adr/](docs/adr/) | архитектурные решения и их причины |
+| [docs/adr/](docs/adr/README.md) | архитектурные решения и их причины |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | контроль разработки: что сделано, в работе, дальше |
+| [docs/IDEAS.md](docs/IDEAS.md) | идеи и фичи: категории, статус, решение владельца |
 | [docs/JOURNAL.md](docs/JOURNAL.md) | журнал сессий разработки |
 | [CHANGELOG.md](CHANGELOG.md) | изменения по версиям |
 | [docs/adr/0004](docs/adr/0004-ci-and-coverage.md) | CI, покрытие, релизы APK |
