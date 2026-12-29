@@ -29,6 +29,7 @@ import java.net.URL
  */
 object AndroidPlatform {
     private const val CONFIG_FILE = "config.json"
+    private const val PREVIOUS_CONFIG_FILE = "config.previous.json"
     private const val WIDGETS_FILE = "widgets.json"
 
     fun configFile(context: Context) = File(context.filesDir, CONFIG_FILE)
@@ -42,6 +43,17 @@ object AndroidPlatform {
 
     fun saveConfig(context: Context, config: UserConfig) {
         configFile(context).writeText(UserConfig.format(config))
+    }
+
+    /** Конфиг, который был до замены чужим файлом: одна копия, чтобы замену можно было отменить. */
+    private fun previousConfigFile(context: Context) = File(context.filesDir, PREVIOUS_CONFIG_FILE)
+
+    fun hasPreviousConfig(context: Context) = previousConfigFile(context).exists()
+
+    fun loadPreviousConfig(context: Context): UserConfig = UserConfig.parse(previousConfigFile(context).readText())
+
+    fun keepPreviousConfig(context: Context) {
+        previousConfigFile(context).writeText(UserConfig.format(loadConfig(context)))
     }
 
     /**

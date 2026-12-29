@@ -11,8 +11,8 @@ android {
         applicationId = "transitglance.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.5.3"
+        versionCode = 9
+        versionName = "0.6.0"
         manifestPlaceholders["appLabel"] = "@string/app_name"
     }
 

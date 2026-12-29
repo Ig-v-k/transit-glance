@@ -48,6 +48,14 @@ class MainActivity : Activity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val selectorKeys = listOf("all", "time-of-day", "nearest")
 
+    private val shareSection = ShareSection(
+        activity = this,
+        executor = executor,
+        validate = ::validateTables,
+        apply = ::applyEditedConfig,
+        showMessage = ::showLongMessage,
+    )
+
     private lateinit var boardView: TextView
     private lateinit var statusView: TextView
     private lateinit var backgroundView: TextView
@@ -76,6 +84,13 @@ class MainActivity : Activity() {
         showBackgroundState()
     }
 
+    @Deprecated("Замена (Activity Result API) есть только в AndroidX, ADR 0003")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        shareSection.onActivityResult(requestCode, resultCode, data)
+    }
+
     private fun buildLayout(): View {
         val padding = (16 * resources.displayMetrics.density).toInt()
         val column = LinearLayout(this).apply {
@@ -94,6 +109,8 @@ class MainActivity : Activity() {
             setText(R.string.update_timetable)
             setOnClickListener { updateTimetable() }
         })
+        column.addView(label(R.string.share_label))
+        shareSection.addTo(column)
         column.addView(label(R.string.background_label))
         backgroundView = TextView(this).apply { textSize = 13f }
         backgroundButton = Button(this)
@@ -295,6 +312,10 @@ class MainActivity : Activity() {
             showLongMessage(R.string.config_invalid_title, error.message ?: error.javaClass.simpleName)
             return
         }
+        applyEditedConfig(config)
+    }
+
+    private fun applyEditedConfig(config: UserConfig) {
         applyConfig(config)
         // Другие остановки или источники: пересобрать то, что устарело (GTFS сам видит смену поездок).
         updateTimetable(onlyStale = true)

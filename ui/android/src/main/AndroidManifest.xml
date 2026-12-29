@@ -47,6 +47,13 @@
                 android:resource="@xml/glance_widget_info" />
         </receiver>
 
+        <!-- «Поделиться конфигом»: копия конфига для приложения, которое выбрал пользователь (ADR 0008) -->
+        <provider
+            android:name=".ConfigFileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <service
             android:name=".TimetableUpdateJob"
             android:exported="false"
