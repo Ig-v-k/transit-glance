@@ -40,4 +40,15 @@ class SelectorsTest {
         assertEquals(journeys, selector.select(journeys, at(8, null)))
         assertEquals(journeys, selector.select(journeys, at(8, GeoPoint(52.23, 21.01))))
     }
+
+    @Test
+    fun `rule about journeys of another profile does not leave the board empty`() {
+        val selector = TimeOfDaySelector(listOf(
+            TimeWindowRule(LocalTime.of(4, 0), LocalTime.of(13, 0), listOf("bus")),
+            TimeWindowRule(LocalTime.of(4, 0), LocalTime.of(10, 0), listOf("to-gdansk")),
+        ))
+
+        assertEquals(listOf(toHome), selector.select(journeys, at(8)), "первое правило, которое подходит к поездкам профиля")
+        assertEquals(journeys, selector.select(journeys, at(11)), "подходящих правил нет: запасной выбор")
+    }
 }

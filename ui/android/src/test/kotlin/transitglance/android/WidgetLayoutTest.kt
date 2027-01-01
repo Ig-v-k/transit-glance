@@ -123,4 +123,20 @@ class WidgetLayoutTest {
             assertTrue(usedHeight(layout) <= height, "height=$height layout=$layout")
         }
     }
+
+    @Test
+    fun `large phone font leaves fewer rows and shorter texts instead of clipped ones`() {
+        val normal = WidgetLayout.forSize(heightDp = 108, widthDp = 172, configuredRows = 3, journeyCount = 2)
+        val large = WidgetLayout.forSize(heightDp = 108, widthDp = 172, configuredRows = 3, journeyCount = 2, fontScale = 1.5f)
+
+        assertTrue(large.departureRows < normal.departureRows, "$large")
+        assertTrue(large.fittingCountdown(CountdownStyle.SHORT) > normal.fittingCountdown(CountdownStyle.SHORT))
+        for (scale in listOf(1f, 1.15f, 1.3f, 1.5f, 2f)) {
+            for (height in 80..300) {
+                val layout = WidgetLayout.forHeight(height, configuredRows = 3, fontScale = scale)
+                val used = (usedHeight(layout) - WidgetLayout.PADDING_DP) * scale + WidgetLayout.PADDING_DP
+                assertTrue(used <= height, "scale=$scale height=$height used=$used")
+            }
+        }
+    }
 }

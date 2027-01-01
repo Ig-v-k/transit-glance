@@ -34,7 +34,7 @@ class HintsTest {
         val hints = LeaveInHint(mapOf("to-gdynia" to Duration.ofMinutes(8)))
             .hints(board(departure(5, "too-soon"), departure(20, "ok")), context)
 
-        assertEquals(listOf("unreachable" to "too-soon", "leave-in" to "ok"), hints.map { it.code to it.tripId })
+        assertEquals(listOf("unreachable" to "too-soon", "leave-in" to "ok"), hints.map { it.code to it.trip?.tripId })
         assertEquals("12", hints.last().args["minutes"])
     }
 
@@ -42,7 +42,7 @@ class HintsTest {
     fun `gap warns about long pause after departure`() {
         val hints = GapHint(Duration.ofMinutes(30)).hints(board(departure(5, "a"), departure(10, "b"), departure(55, "c")), context)
 
-        assertEquals(listOf("b"), hints.map { it.tripId })
+        assertEquals(listOf("b"), hints.map { it.trip?.tripId })
     }
 
     @Test

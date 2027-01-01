@@ -25,15 +25,19 @@ dependencies {
     coveredModules.forEach { modulePath -> add("kover", project(modulePath)) }
 }
 
-// Общие настройки JVM-модулей: байткод Java 17 (работает и на Android, и на десктопе).
+// Общие настройки JVM-модулей: байткод и API Java 8 (работает и на Android 8+, и на десктопе).
 subprojects {
     plugins.withId("org.jetbrains.kotlin.jvm") {
         extensions.configure<JavaPluginExtension> {
-            sourceCompatibility = JavaVersion.VERSION_17
-            targetCompatibility = JavaVersion.VERSION_17
+            sourceCompatibility = JavaVersion.VERSION_1_8
+            targetCompatibility = JavaVersion.VERSION_1_8
         }
         extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension> {
-            compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+            compilerOptions {
+                jvmTarget.set(JvmTarget.JVM_1_8)
+                // Приложение работает на Android 8: метод новее Java 8 собрался бы, но упал на старом телефоне.
+                freeCompilerArgs.add("-Xjdk-release=1.8")
+            }
         }
         dependencies.add("testImplementation", "org.jetbrains.kotlin:kotlin-test")
         tasks.withType<Test>().configureEach { useJUnitPlatform() }

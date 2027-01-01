@@ -21,7 +21,7 @@ class BoardFormatterTest {
     )
     private val board = Board(
         now, listOf(JourneyBoard(journey, listOf(departure))),
-        listOf(Hint("leave-in", journey.id, "T1", mapOf("minutes" to "7"))),
+        listOf(Hint("leave-in", journey.id, departure.trip, mapOf("minutes" to "7"))),
         TimetableStatus(null, null, null, "test"),
     )
 
@@ -53,10 +53,24 @@ class BoardFormatterTest {
 
     @Test
     fun `hint without short variant keeps full text in compact mode`() {
-        val gapBoard = board.copy(hints = listOf(Hint("gap", journey.id, "T1", mapOf("minutes" to "40"))))
+        val gapBoard = board.copy(hints = listOf(Hint("gap", journey.id, departure.trip, mapOf("minutes" to "40"))))
 
         val text = BoardFormatter("ru", compact = true).format(gapBoard).journeys.single()
 
         assertEquals(listOf("дальше перерыв 40 мин"), text.lines.single().notes)
+    }
+
+    @Test
+    fun `hint about today's trip does not mark the same trip tomorrow`() {
+        val tomorrow = departure.copy(
+            trip = departure.trip.copy(serviceDate = now.toLocalDate().plusDays(1)),
+            scheduledDeparture = departure.scheduledDeparture.plusDays(1),
+        )
+        val twoDays = board.copy(
+            journeys = listOf(JourneyBoard(journey, listOf(departure, tomorrow))),
+            hints = listOf(Hint("unreachable", journey.id, departure.trip)),
+        )
+
+        assertEquals(listOf(true, false), BoardFormatter("ru").format(twoDays).journeys.single().lines.map { it.unreachable })
     }
 }

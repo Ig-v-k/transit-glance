@@ -11,8 +11,8 @@ import java.time.temporal.ChronoUnit
  * Коды подсказок (их переводит ui:text):
  *   leave-in            через сколько выходить, чтобы успеть (args: minutes)
  *   leave-now           выходить сейчас
- *   unreachable         на этот рейс уже не успеть пешком (tripId)
- *   gap                 после этого рейса долгий перерыв (tripId, args: minutes)
+ *   unreachable         на этот рейс уже не успеть пешком (trip)
+ *   gap                 после этого рейса долгий перерыв (trip, args: minutes)
  *   timetable-expiring  расписание скоро закончится (args: days)
  *   timetable-expired   расписание закончилось
  */
@@ -24,11 +24,11 @@ class LeaveInHint(private val walkTimeByJourney: Map<String, Duration>) : HintPr
         val (unreachable, reachable) = journeyBoard.departures.partition { departure ->
             departure.expectedDeparture.isBefore(context.now + walk)
         }
-        val unreachableHints = unreachable.map { Hint("unreachable", journeyBoard.journey.id, it.trip.tripId) }
+        val unreachableHints = unreachable.map { Hint("unreachable", journeyBoard.journey.id, it.trip) }
         val first = reachable.firstOrNull() ?: return@flatMap unreachableHints
         val minutes = ChronoUnit.MINUTES.between(context.now, first.expectedDeparture - walk)
-        val leaveHint = if (minutes <= 0) Hint("leave-now", journeyBoard.journey.id, first.trip.tripId)
-        else Hint("leave-in", journeyBoard.journey.id, first.trip.tripId, mapOf("minutes" to minutes.toString()))
+        val leaveHint = if (minutes <= 0) Hint("leave-now", journeyBoard.journey.id, first.trip)
+        else Hint("leave-in", journeyBoard.journey.id, first.trip, mapOf("minutes" to minutes.toString()))
         unreachableHints + leaveHint
     }
 }
@@ -38,7 +38,7 @@ class GapHint(private val threshold: Duration) : HintProvider {
     override fun hints(board: Board, context: GlanceContext): List<Hint> = board.journeys.flatMap { journeyBoard ->
         journeyBoard.departures.zipWithNext().mapNotNull { (current, next) ->
             val gap = Duration.between(current.expectedDeparture, next.expectedDeparture)
-            if (gap >= threshold) Hint("gap", journeyBoard.journey.id, current.trip.tripId, mapOf("minutes" to gap.toMinutes().toString()))
+            if (gap >= threshold) Hint("gap", journeyBoard.journey.id, current.trip, mapOf("minutes" to gap.toMinutes().toString()))
             else null
         }
     }

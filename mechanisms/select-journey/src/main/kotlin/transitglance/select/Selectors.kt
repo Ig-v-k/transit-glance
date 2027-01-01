@@ -27,14 +27,20 @@ data class TimeWindowRule(
     }
 }
 
-/** По времени суток: первое подходящее правило; иначе [fallback]. */
+/**
+ * По времени суток: первое подходящее правило, у которого есть поездки на этом табло; иначе [fallback].
+ * Общее правило видит и профиль с другими поездками: пустое табло ему не показываем.
+ */
 class TimeOfDaySelector(
     private val rules: List<TimeWindowRule>,
     private val fallback: JourneySelector = AllJourneysSelector(),
 ) : JourneySelector {
     override fun select(journeys: List<Journey>, context: GlanceContext): List<Journey> {
-        val rule = rules.firstOrNull { it.matches(context) } ?: return fallback.select(journeys, context)
-        return rule.journeyIds.mapNotNull { id -> journeys.firstOrNull { it.id == id } }
+        for (rule in rules.filter { it.matches(context) }) {
+            val selected = rule.journeyIds.mapNotNull { id -> journeys.firstOrNull { it.id == id } }
+            if (selected.isNotEmpty()) return selected
+        }
+        return fallback.select(journeys, context)
     }
 }
 

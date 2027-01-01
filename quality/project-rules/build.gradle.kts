@@ -8,7 +8,7 @@ tasks.test {
     // Тесты читают файлы всего проекта: без этого Gradle не заметит правку документа и возьмёт старый результат.
     inputs.files(
         fileTree(rootDir) {
-            include("**/*.md", "**/build.gradle.kts")
+            include("**/*.md", "**/build.gradle.kts", "**/*.kt", "**/*.xml", "**/*.yml")
             exclude("**/build/**", "**/.gradle/**")
         },
     ).withPropertyName("projectFiles").withPathSensitivity(PathSensitivity.RELATIVE)

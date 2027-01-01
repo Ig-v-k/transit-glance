@@ -27,9 +27,17 @@ class GtfsImportException(message: String) : RuntimeException(message)
  */
 class GtfsImporter(private val specs: List<JourneySpec>, private val filter: TripFilter = TripFilter()) {
 
-    /** Отпечаток поездок и фильтра: если он изменился, старое компактное расписание не подходит. */
-    val specsKey: String = (specs.map { "${it.id}|${it.label}|${it.from}|${it.to}" } +
-        "agencies=${filter.agencies.sorted()}" + "lines=${filter.lines.sorted()}").joinToString(";")
+    /** Отпечаток остановок и фильтра: если он изменился, старое компактное расписание не подходит. Надпись не входит. */
+    val specsKey: String = key { "${it.id}|${it.from}|${it.to}" }
+
+    /** До v0.6 в отпечаток входила надпись: такой файл тоже подходит, перекачивать его не нужно. */
+    private val specsKeyWithLabels: String = key { "${it.id}|${it.label}|${it.from}|${it.to}" }
+
+    private fun key(journey: (JourneySpec) -> String) =
+        (specs.map(journey) + "agencies=${filter.agencies.sorted()}" + "lines=${filter.lines.sorted()}").joinToString(";")
+
+    /** Собрано ли расписание для этих же поездок. */
+    fun fits(timetable: CompactTimetable): Boolean = timetable.journeySpecs == specsKey || timetable.journeySpecs == specsKeyWithLabels
 
     fun import(gtfsZip: File, sourceUrl: String, importedAt: Instant = Instant.now()): CompactTimetable =
         ZipFile(gtfsZip).use { zip ->
@@ -71,12 +79,16 @@ class GtfsImporter(private val specs: List<JourneySpec>, private val filter: Tri
                 if (stopId !in interestingStopIds) return@rows
                 val tripId = row["trip_id"]
                 if (tripId !in trips) return@rows
+                // Времена обязательны только в контрольных точках: остановку без времени показать нельзя.
+                val arrivalTime = row["arrival_time"].ifBlank { row["departure_time"] }.ifBlank { return@rows }
                 visitsByTrip.getOrPut(tripId) { ArrayList(2) } += StopVisit(
                     stopId = stopId,
                     sequence = row["stop_sequence"].toInt(),
-                    arrivalSeconds = parseGtfsTime(row["arrival_time"].ifBlank { row["departure_time"] }),
-                    departureSeconds = parseGtfsTime(row["departure_time"].ifBlank { row["arrival_time"] }),
+                    arrivalSeconds = parseGtfsTime(arrivalTime),
+                    departureSeconds = parseGtfsTime(row["departure_time"].ifBlank { arrivalTime }),
                     platform = row["platform"].ifBlank { null },
+                    canBoard = row["pickup_type"] != NOT_AVAILABLE,
+                    canLeave = row["drop_off_type"] != NOT_AVAILABLE,
                 )
             }
 
@@ -84,8 +96,8 @@ class GtfsImporter(private val specs: List<JourneySpec>, private val filter: Tri
             val journeys = specs.map { spec ->
                 val (from, to) = resolved.getValue(spec.id)
                 val journeyTrips = visitsByTrip.mapNotNull { (tripId, visits) ->
-                    val departure = visits.filter { it.stopId in from.ids }.minByOrNull { it.sequence } ?: return@mapNotNull null
-                    val arrival = visits.filter { it.stopId in to.ids && it.sequence > departure.sequence }
+                    val departure = visits.filter { it.stopId in from.ids && it.canBoard }.minByOrNull { it.sequence } ?: return@mapNotNull null
+                    val arrival = visits.filter { it.stopId in to.ids && it.canLeave && it.sequence > departure.sequence }
                         .minByOrNull { it.sequence } ?: return@mapNotNull null
                     val trip = trips.getValue(tripId)
                     CompactTrip(
@@ -136,8 +148,7 @@ class GtfsImporter(private val specs: List<JourneySpec>, private val filter: Tri
 
     private fun resolveStop(query: String, stops: List<GtfsStop>): ResolvedStop {
         val byId = stops.filter { it.id == query }
-        val normalizedQuery = normalizeName(query)
-        val matched = byId.ifEmpty { stops.filter { normalizeName(it.name) == normalizedQuery } }
+        val matched = byId.ifEmpty { stops.filter { StopNames.same(it.name, query) } }
         if (matched.isEmpty()) throw GtfsImportException("Остановка не найдена в GTFS: '$query'")
         val matchedIds = matched.map { it.id }.toSet()
         val children = stops.filter { it.parentStation in matchedIds }
@@ -156,7 +167,10 @@ class GtfsImporter(private val specs: List<JourneySpec>, private val filter: Tri
 
     private data class GtfsStop(val id: String, val name: String, val parentStation: String, val lat: Double?, val lon: Double?)
     private data class GtfsTrip(val serviceId: String, val line: String, val headsign: String)
-    private data class StopVisit(val stopId: String, val sequence: Int, val arrivalSeconds: Int, val departureSeconds: Int, val platform: String?)
+    private data class StopVisit(
+        val stopId: String, val sequence: Int, val arrivalSeconds: Int, val departureSeconds: Int, val platform: String?,
+        val canBoard: Boolean, val canLeave: Boolean,
+    )
     private data class ResolvedStop(val stop: GtfsStop, val ids: Set<String>) {
         fun toCompact() = CompactStop(stop.id, stop.name, stop.lat, stop.lon)
     }
@@ -164,8 +178,8 @@ class GtfsImporter(private val specs: List<JourneySpec>, private val filter: Tri
     companion object {
         val BASIC_DATE: DateTimeFormatter = DateTimeFormatter.BASIC_ISO_DATE
 
-        /** «Gdansk Glowny» == «Gdańsk Główny». */
-        fun normalizeName(name: String): String = StopNames.normalize(name)
+        /** GTFS pickup_type / drop_off_type: посадки (высадки) нет. 2 и 3 — по договорённости, такие рейсы показываем. */
+        private const val NOT_AVAILABLE = "1"
 
         fun parseGtfsTime(text: String): Int {
             val parts = text.trim().split(':')

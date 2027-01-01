@@ -11,6 +11,8 @@
     <string name="update_failed_title">Не удалось обновить расписание</string>
     <string name="copy">Копировать</string>
     <string name="config_invalid_title">Ошибка в конфиге (не сохранён)</string>
+    <string name="config_broken_title">Конфиг не читался</string>
+    <string name="config_broken_text">Файл настроек был повреждён, поэтому взят прежний или начальный конфиг. Старый текст, из него можно скопировать свои поездки:\n\n%1$s</string>
     <string name="refresh_widget">Обновить</string>
     <string name="share_label">Поделиться и перенести</string>
     <string name="share_departure">Поделиться рейсом</string>
@@ -38,7 +40,7 @@
     <string name="selector_gps">По GPS (от ближайшей станции)</string>
     <string name="countdown_label">Сколько осталось до рейса (общий формат; узкий виджет сам укоротит, профиль может задать свой countdown)</string>
     <string name="countdown_none">не показывать</string>
-    <string name="live_label">Подгружать опоздания из интернета</string>
+    <string name="live_label">Подгружать опоздания из интернета (до 32 МБ за раз: лучше по Wi-Fi)</string>
     <string name="live_wifi_label">Опоздания только по Wi-Fi</string>
     <string name="manual_label">Ручная поправка, минут (+ опоздание, − раньше)</string>
     <string name="compact_label">Конфиг текстом: источники, поездки «от > до», профили виджетов (docs/CONFIG.md)</string>

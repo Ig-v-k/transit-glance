@@ -48,10 +48,11 @@ class TableTimetableSource(
         var serviceDate = from.withZoneSameInstant(zone).toLocalDate().minusDays(1)
         val lastDate = until.withZoneSameInstant(zone).toLocalDate()
         while (!serviceDate.isAfter(lastDate)) {
-            val midnight = serviceDate.atStartOfDay(zone)
+            // В таблице местное время, как на остановке: складываем до перевода в зону, чтобы перевод часов не сдвигал рейсы.
+            val midnight = serviceDate.atStartOfDay()
             for (leg in legs) {
                 if (!calendar.runs(leg.pattern, leg.trip, serviceDate)) continue
-                val departureTime = midnight.plusMinutes(leg.departureMinutes.toLong())
+                val departureTime = midnight.plusMinutes(leg.departureMinutes.toLong()).atZone(zone)
                 if (departureTime.isBefore(from) || departureTime.isAfter(until)) continue
                 result += Departure(
                     journeyId = journey.id,
@@ -59,7 +60,7 @@ class TableTimetableSource(
                     line = leg.pattern.line,
                     headsign = leg.pattern.headsign ?: leg.pattern.stops.last(),
                     scheduledDeparture = departureTime,
-                    scheduledArrival = midnight.plusMinutes(leg.arrivalMinutes.toLong()),
+                    scheduledArrival = midnight.plusMinutes(leg.arrivalMinutes.toLong()).atZone(zone),
                 )
             }
             serviceDate = serviceDate.plusDays(1)
@@ -77,7 +78,7 @@ class TableTimetableSource(
     /** Имя из таблицы для запроса пользователя; нет такой остановки = понятная ошибка с похожими именами. */
     private fun resolve(query: String): String {
         val normalizedQuery = StopNames.normalize(query)
-        stopNames.firstOrNull { StopNames.normalize(it) == normalizedQuery }?.let { return it }
+        stopNames.firstOrNull { StopNames.same(it, query) }?.let { return it }
         val similar = stopNames.filter { StopNames.normalize(it).contains(normalizedQuery.take(5)) }.take(5)
         val hint = if (similar.isEmpty()) "" else ". Похожие: ${similar.joinToString("; ")}"
         throw TableException("Остановка не найдена в таблице ${table.operator}: '$query'$hint")

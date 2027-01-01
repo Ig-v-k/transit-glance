@@ -11,6 +11,7 @@ import transitglance.core.TimetableSource
 import transitglance.core.TimetableStatus
 import transitglance.gtfs.CompactTimetable
 import transitglance.gtfs.CompactTimetableSource
+import transitglance.gtfs.GtfsImportException
 import transitglance.gtfs.GtfsImporter
 import transitglance.gtfs.JourneySpec
 import transitglance.gtfs.RefreshPolicy
@@ -28,6 +29,7 @@ import transitglance.select.NearestOriginSelector
 import transitglance.select.TimeOfDaySelector
 import transitglance.select.TimeWindowRule
 import transitglance.table.StopTableStore
+import transitglance.table.TableException
 import transitglance.table.TableJourneySpec
 import transitglance.table.TableMissingException
 import transitglance.table.TableTimetableSource
@@ -38,6 +40,7 @@ import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.UUID
 
 /** Что даёт платформа (Android, десктоп): файлы, сеть, часы, GPS, состояние сети, встроенные таблицы. */
 data class Environment(
@@ -54,16 +57,27 @@ data class Environment(
 /** Нет скачанного расписания: UI должен предложить обновить. */
 class NoTimetableException : RuntimeException("Расписание ещё не скачано")
 
+/**
+ * Обновилось не всё. [canRetry] = false: дело в настройках или данных (нет такой остановки), а не в связи —
+ * повтор только ещё раз скачает десятки мегабайт.
+ */
+class UpdateFailedException(message: String, val canRetry: Boolean) : RuntimeException(message)
+
 /** Состояние одного источника для экрана настроек. null в [status] = ещё не скачано. */
 data class SourceState(val id: String, val status: TimetableStatus?, val error: String? = null)
 
 /** Собирает движок и обновлялки расписаний из [UserConfig]. */
 class Assembler(private val config: UserConfig, private val environment: Environment) {
+    private companion object {
+        val updateLock = Any()
+        val UNSAFE_IN_FILE_NAME = Regex("""[/\\:*?"<>|\p{Cntrl}]""")
+    }
+
     private val sources = config.effectiveSources()
 
     /** Файл компактного расписания GTFS-источника. */
     fun timetableFile(source: SourceConfig.Gtfs): File {
-        val file = File(environment.dataDir, "timetable-${source.id}.json")
+        val file = File(environment.dataDir, "timetable-${fileName(source.id)}.json")
         // До профилей был один файл timetable.json: не перекачивать 30 МБ после обновления приложения.
         val legacy = File(environment.dataDir, "timetable.json")
         if (!file.exists() && legacy.exists() && source.id == "gtfs") legacy.renameTo(file)
@@ -105,8 +119,13 @@ class Assembler(private val config: UserConfig, private val environment: Environ
         return environment.isOnline() && (!onlyWifi || environment.isOnWifi())
     }
 
-    private fun updateSources(selected: List<SourceConfig>, onlyStale: Boolean): Boolean {
+    /**
+     * По одному обновлению за раз на всё приложение: экран и фоновая задача скачивают в один и тот же временный файл.
+     * Кто ждал, проверяет свежесть после ожидания и второй раз не качает.
+     */
+    private fun updateSources(selected: List<SourceConfig>, onlyStale: Boolean): Boolean = synchronized(updateLock) {
         val errors = mutableListOf<String>()
+        var canRetry = false
         var updated = false
         for (source in selected) {
             try {
@@ -130,18 +149,16 @@ class Assembler(private val config: UserConfig, private val environment: Environ
                 }
             } catch (error: Exception) {
                 errors += "${source.id}: ${error.message ?: error.javaClass.simpleName}"
+                if (error !is GtfsImportException && error !is TableException) canRetry = true
             }
         }
-        if (errors.isNotEmpty()) throw IllegalStateException(errors.joinToString("; "))
-        return updated
+        if (errors.isNotEmpty()) throw UpdateFailedException(errors.joinToString("; "), canRetry)
+        updated
     }
 
     internal fun timetableUpdater(source: SourceConfig.Gtfs): TimetableUpdater = TimetableUpdater(
         gtfsUrl = source.gtfsUrl,
-        importer = GtfsImporter(
-            journeysOf(source).map { JourneySpec(it.id, it.label, it.from, it.to) },
-            TripFilter(source.agencies.toSet(), source.lines.toSet()),
-        ),
+        importer = gtfsImporter(source),
         timetableFile = timetableFile(source),
         workDir = File(environment.dataDir, "work"),
         http = environment.http,
@@ -149,14 +166,22 @@ class Assembler(private val config: UserConfig, private val environment: Environ
         clock = environment.clock,
     )
 
+    private fun gtfsImporter(source: SourceConfig.Gtfs) = GtfsImporter(
+        journeysOf(source).map { JourneySpec(it.id, it.label, it.from, it.to) },
+        TripFilter(source.agencies.toSet(), source.lines.toSet()),
+    )
+
     private fun tableStore(source: SourceConfig.Table) = StopTableStore(
         url = source.url,
-        cacheFile = File(environment.dataDir, "table-${source.id}.json"),
+        cacheFile = File(environment.dataDir, "table-${fileName(source.id)}.json"),
         http = environment.http,
         openBuiltin = environment.openBuiltinTable,
         maxAge = Duration.ofDays(source.maxAgeDays),
         clock = environment.clock,
     )
+
+    /** Id источника приходит и из чужого файла: он не должен увести запись в другую папку («../config»). */
+    private fun fileName(sourceId: String) = sourceId.replace(UNSAFE_IN_FILE_NAME, "_")
 
     private fun journeysOf(source: SourceConfig) = config.journeys.filter { config.sourceOf(it) == source.id }
 
@@ -199,7 +224,7 @@ class Assembler(private val config: UserConfig, private val environment: Environ
             locationProvider = environment.locationProvider,
             clock = environment.clock,
             settings = EngineSettings(
-                departuresPerJourney = profile.display.departuresPerJourney,
+                departuresPerJourney = profile.display.departuresPerJourney.coerceAtLeast(1),
                 lookahead = Duration.ofHours(profile.display.lookaheadHours),
                 zone = timetables.firstOrNull()?.zone ?: ZoneId.of("Europe/Warsaw"),
             ),
@@ -213,7 +238,9 @@ class Assembler(private val config: UserConfig, private val environment: Environ
             val file = timetableFile(source)
             if (!file.exists()) throw NoTimetableException()
             val timetable = CompactTimetable.read(file)
-            ZonedSource(CompactTimetableSource(timetable), ZoneId.of(timetable.timeZone))
+            // Поездки поменяли, а новое расписание ещё не скачано: у старых рейсов остаётся и старая надпись.
+            val labels = if (gtfsImporter(source).fits(timetable)) journeysOf(source).associate { it.id to it.label } else emptyMap()
+            ZonedSource(CompactTimetableSource(timetable, labels), ZoneId.of(timetable.timeZone))
         }
         is SourceConfig.Table -> {
             val table = try {
@@ -249,7 +276,7 @@ class Assembler(private val config: UserConfig, private val environment: Environ
                 agencies = adjusterConfig.agencies.toSet(),
             ),
             http = environment.http,
-            cacheFile = File(environment.dataDir, "live-cache.json"),
+            cacheFile = liveCacheFile(adjusterConfig),
             clock = environment.clock,
             canUseNetwork = { environment.isOnline() && (!adjusterConfig.onlyOnWifi || environment.isOnWifi()) },
         )
@@ -261,6 +288,12 @@ class Assembler(private val config: UserConfig, private val environment: Environ
                 adjusterConfig.to?.let(LocalTime::parse),
             ),
         ))
+    }
+
+    /** Свой кэш на каждый адрес и набор перевозчиков: профили с разными настройками не должны видеть чужие опоздания. */
+    private fun liveCacheFile(live: AdjusterConfig.Live): File {
+        val key = UUID.nameUUIDFromBytes("${live.url} ${live.agencies.sorted()}".toByteArray())
+        return File(environment.dataDir, "live/$key.json")
     }
 
     private fun hintProvider(hintConfig: HintConfig): HintProvider = when (hintConfig) {

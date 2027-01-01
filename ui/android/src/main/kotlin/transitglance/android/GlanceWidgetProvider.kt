@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.text.SpannableStringBuilder
+import android.util.Log
 import android.util.TypedValue
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -21,6 +22,7 @@ import transitglance.text.BoardText
 import transitglance.text.CountdownStyle
 import transitglance.text.Messages
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Виджет главного экрана. Ничего не нужно нажимать: обновляется раз в минуту
@@ -63,15 +65,26 @@ class GlanceWidgetProvider : AppWidgetProvider() {
         AndroidPlatform.forgetWidgets(context, appWidgetIds)
     }
 
+    /** Виджеты восстановлены из резервной копии на новом телефоне. Следом Android сам зовёт onUpdate. */
+    override fun onRestored(context: Context, oldWidgetIds: IntArray, newWidgetIds: IntArray) {
+        AndroidPlatform.renameWidgets(context, oldWidgetIds, newWidgetIds)
+    }
+
     override fun onDisabled(context: Context) {
         WidgetScheduler.cancel(context)
     }
 
     private fun refreshAsync(context: Context) {
         val pending = goAsync()
+        // Перерисовка уже ждёт в очереди и покажет то же самое: при медленной сети минуты не должны накапливаться.
+        if (!isRenderQueued.compareAndSet(false, true)) return pending.finish()
         executor.execute {
+            isRenderQueued.set(false)
             try {
                 render(context.applicationContext)
+            } catch (error: Exception) {
+                // Ошибка в фоне иначе закрыла бы всё приложение; следующая минута попробует снова.
+                Log.e(LOG_TAG, "widget failed", error)
             } finally {
                 pending.finish()
             }
@@ -85,7 +98,12 @@ class GlanceWidgetProvider : AppWidgetProvider() {
         private const val REFRESH_BUTTON_DP = 16
         private const val REFRESHING_ALPHA = 70
         private const val OPAQUE_ALPHA = 255
+        private const val LOG_TAG = "TransitGlance"
         private val executor = Executors.newSingleThreadExecutor()
+        private val isRenderQueued = AtomicBoolean(false)
+
+        fun widgetIds(context: Context): IntArray =
+            AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, GlanceWidgetProvider::class.java))
 
         /** Попросить все виджеты перерисоваться (после смены настроек или нового расписания). */
         fun requestRefresh(context: Context) {
@@ -94,7 +112,7 @@ class GlanceWidgetProvider : AppWidgetProvider() {
 
         private fun render(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
-            val widgetIds = manager.getAppWidgetIds(ComponentName(context, GlanceWidgetProvider::class.java))
+            val widgetIds = widgetIds(context)
             if (widgetIds.isEmpty()) return
             val config = AndroidPlatform.loadConfig(context)
             val assembler = AndroidPlatform.assembler(context, config)
@@ -119,7 +137,7 @@ class GlanceWidgetProvider : AppWidgetProvider() {
                 }
                 val views = content.fold(
                     onSuccess = { board ->
-                        val layout = layoutFor(manager, widgetId, profile.display.departuresPerJourney, board.journeys.size)
+                        val layout = layoutFor(context, manager, widgetId, profile.display.departuresPerJourney, board.journeys.size)
                         // Не влезает отсчёт в колонку — короче формат, а не мельче шрифт.
                         val countdown = layout.fittingCountdown(CountdownStyle.fromConfig(profile.display.countdown))
                         val formatter = BoardFormatter(config.language, countdown, layout.compactText)
@@ -137,14 +155,14 @@ class GlanceWidgetProvider : AppWidgetProvider() {
         }
 
         /** В портретной ориентации ширина = MIN_WIDTH, высота = MAX_HEIGHT (документация AppWidgetManager). */
-        private fun layoutFor(manager: AppWidgetManager, widgetId: Int, configuredRows: Int, journeyCount: Int): WidgetLayout {
+        private fun layoutFor(context: Context, manager: AppWidgetManager, widgetId: Int, configuredRows: Int, journeyCount: Int): WidgetLayout {
             val options = manager.getAppWidgetOptions(widgetId)
             val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 110
             val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-            val layout = WidgetLayout.forSize(heightDp, widthDp, configuredRows, journeyCount)
+            val layout = WidgetLayout.forSize(heightDp, widthDp, configuredRows, journeyCount, context.resources.configuration.fontScale)
             // Отладка размеров: adb logcat -s TransitGlance
-            android.util.Log.d(
-                "TransitGlance",
+            Log.d(
+                LOG_TAG,
                 "widget=$widgetId minH=${options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)} " +
                     "maxH=$heightDp minW=${options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)} layout=$layout",
             )
@@ -244,7 +262,7 @@ class GlanceWidgetProvider : AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(context)
             val views = RemoteViews(context.packageName, R.layout.widget_glance)
             views.setInt(R.id.widget_refresh, "setImageAlpha", REFRESHING_ALPHA)
-            for (widgetId in manager.getAppWidgetIds(ComponentName(context, GlanceWidgetProvider::class.java))) {
+            for (widgetId in widgetIds(context)) {
                 manager.partiallyUpdateAppWidget(widgetId, views)
             }
         }
@@ -270,6 +288,8 @@ object WidgetScheduler {
     private const val MINUTE_MILLIS = 60_000L
 
     fun scheduleMinuteTicks(context: Context) {
+        // Без виджетов будить приложение каждую минуту незачем; первый виджет поставит будильник сам (onUpdate).
+        if (GlanceWidgetProvider.widgetIds(context).isEmpty()) return
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
         val nextMinute = (System.currentTimeMillis() / MINUTE_MILLIS + 1) * MINUTE_MILLIS
         alarmManager.setRepeating(AlarmManager.RTC, nextMinute, MINUTE_MILLIS, tickIntent(context))

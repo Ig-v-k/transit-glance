@@ -49,7 +49,7 @@ class ShareSection(
     }
 
     private fun showRestoreButton() {
-        restoreButton.visibility = if (AndroidPlatform.hasPreviousConfig(activity)) View.VISIBLE else View.GONE
+        restoreButton.visibility = if (AndroidPlatform.configStore(activity).hasPrevious) View.VISIBLE else View.GONE
     }
 
     // ---------- рейс ----------
@@ -147,13 +147,13 @@ class ShareSection(
 
     /** Прежний конфиг остаётся рядом: замену (и сам возврат) можно отменить кнопкой. */
     private fun replaceWith(config: UserConfig) {
-        AndroidPlatform.keepPreviousConfig(activity)
+        AndroidPlatform.configStore(activity).keepPrevious()
         apply(config)
         showRestoreButton()
     }
 
     private fun restorePrevious() {
-        val previous = runCatching { AndroidPlatform.loadPreviousConfig(activity) }
+        val previous = runCatching { AndroidPlatform.configStore(activity).loadPrevious() }
             .getOrElse { error -> return showMessage(R.string.open_config_failed, error.message ?: error.javaClass.simpleName) }
         replaceWith(previous)
     }

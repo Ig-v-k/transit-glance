@@ -3,7 +3,7 @@
   Блок одной поездки: заголовок, подсказка «выходи через», ближайшие рейсы.
   Заголовок и подсказка: шрифт постоянный; в узком виджете подсказка короче («7 мин.»).
   Рейсы: шрифт один на весь виджет, задаёт код (WidgetLayout.departureTextSp, 12–26sp), без переноса.
-  Высоты заголовка и подсказки = TITLE_DP и NOTE_DP в WidgetLayout.kt.
+  Высоты заголовка и подсказки = TITLE_DP и NOTE_DP в WidgetLayout.kt; в sp, чтобы крупный шрифт телефона не обрезался.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="0dp"
@@ -15,7 +15,7 @@
     <TextView
         android:id="@+id/journey_title"
         android:layout_width="match_parent"
-        android:layout_height="16dp"
+        android:layout_height="16sp"
         android:textSize="12sp"
         android:includeFontPadding="false"
         android:ellipsize="end"
@@ -26,7 +26,7 @@
     <TextView
         android:id="@+id/journey_note"
         android:layout_width="match_parent"
-        android:layout_height="15dp"
+        android:layout_height="15sp"
         android:textSize="11sp"
         android:includeFontPadding="false"
         android:ellipsize="end"

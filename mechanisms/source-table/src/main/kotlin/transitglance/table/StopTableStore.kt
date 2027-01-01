@@ -3,6 +3,8 @@ package transitglance.table
 import transitglance.core.HttpGet
 import java.io.File
 import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -50,10 +52,7 @@ class StopTableStore(
         cacheFile.parentFile?.mkdirs()
         val temporary = File(cacheFile.parentFile, cacheFile.name + ".tmp")
         temporary.writeText(text, Charsets.UTF_8)
-        if (!temporary.renameTo(cacheFile)) {
-            cacheFile.delete()
-            temporary.renameTo(cacheFile)
-        }
+        Files.move(temporary.toPath(), cacheFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
         sourceMarker().writeText(url)
     }
 

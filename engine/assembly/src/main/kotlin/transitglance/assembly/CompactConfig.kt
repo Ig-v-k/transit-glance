@@ -1,5 +1,8 @@
 package transitglance.assembly
 
+import java.time.DayOfWeek
+import java.time.LocalTime
+
 /**
  * Компактный текстовый конфиг: то же, что JSON ([UserConfig]), но строками, удобно править на телефоне.
  * Описание: docs/CONFIG.md, раздел «Компактный текст». Перевод в обе стороны без потерь:
@@ -208,12 +211,12 @@ object CompactConfig {
                     val current = profiles.lastOrNull() ?: fail("journeys — только внутри profile")
                     profiles[profiles.lastIndex] = current.first.copy(journeys = tokens(rest).map { it.text }) to current.second
                 }
-                "rows" -> section.display = display(section).copy(departuresPerJourney = int(rest, keyword))
+                "rows" -> section.display = display(section).copy(departuresPerJourney = positive(rest, keyword).toInt())
                 "countdown" -> {
                     if (rest !in DisplayConfig.COUNTDOWN_STYLES) fail("countdown: ${DisplayConfig.COUNTDOWN_STYLES.joinToString(", ")}")
                     section.display = display(section).copy(countdown = rest)
                 }
-                "ahead" -> section.display = display(section).copy(lookaheadHours = long(rest, keyword))
+                "ahead" -> section.display = display(section).copy(lookaheadHours = positive(rest, keyword))
                 "refresh-button" -> section.display = display(section).copy(
                     refreshButton = when (rest) {
                         "on" -> true
@@ -294,7 +297,7 @@ object CompactConfig {
             val words = text.split(Regex("\\s+"))
             val window = words.first()
             val match = Regex("(\\d{1,2}:\\d{2})-(\\d{1,2}:\\d{2})").matchEntire(window) ?: fail("окно времени HH:MM-HH:MM, а не '$window'")
-            val days = words.firstOrNull { it.startsWith("days=") }?.removePrefix("days=")?.split(',')?.map { it.uppercase() } ?: emptyList()
+            val days = words.firstOrNull { it.startsWith("days=") }?.removePrefix("days=")?.split(',')?.map(::day) ?: emptyList()
             val journeyIds = words.drop(1).filterNot { it.startsWith("days=") }
             if (journeyIds.isEmpty()) fail("в правиле $window нет поездок")
             return TimeRuleConfig(time(match.groupValues[1]), time(match.groupValues[2]), journeyIds, days)
@@ -348,8 +351,15 @@ object CompactConfig {
             if ('=' in word.text) word.text.substringBefore('=') to word.text.substringAfter('=') else word.text to ""
         }
 
-        private fun time(text: String) = if (text.length == 4) "0$text" else text
-        private fun int(text: String, name: String) = text.toIntOrNull() ?: fail("$name: нужно число, а не '$text'")
+        private fun time(text: String): String {
+            val padded = if (text.length == 4) "0$text" else text
+            return if (runCatching { LocalTime.parse(padded) }.isSuccess) padded else fail("нет такого времени: '$text'")
+        }
+
+        private fun day(text: String): String = text.uppercase().takeIf { day -> DayOfWeek.entries.any { it.name == day } }
+            ?: fail("день недели: ${DayOfWeek.entries.joinToString(", ")}, а не '$text'")
+
+        private fun positive(text: String, name: String) = text.toIntOrNull()?.takeIf { it > 0 }?.toLong() ?: fail("$name: нужно число больше нуля, а не '$text'")
         private fun long(text: String, name: String) = text.toLongOrNull() ?: fail("$name: нужно число, а не '$text'")
 
         private fun tokens(text: String): List<Token> {

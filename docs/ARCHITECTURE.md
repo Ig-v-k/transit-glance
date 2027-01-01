@@ -73,14 +73,19 @@ GlanceEngine.glance()
 
 | Файл | Что | Кто пишет |
 |---|---|---|
-| `config.json` | конфиг пользователя (`UserConfig`) | экран настроек |
-| `config.previous.json` | конфиг до замены файлом («Вернуть прежний конфиг») | `ShareSection` |
+| `config.json` | конфиг пользователя (`UserConfig`) | `ConfigStore` (assembly) |
+| `config.previous.json` | конфиг до замены файлом («Вернуть прежний конфиг») | `ConfigStore` |
+| `config.broken.json` | конфиг, который не удалось прочитать; показывается один раз и становится `config.broken.shown.json` | `ConfigStore` |
 | `widgets.json` | id виджета -> id профиля | `WidgetConfigActivity` |
 | `data/timetable-<id>.json` | компактное расписание GTFS-источника (~350 КБ) только для поездок пользователя (до v0.4: `timetable.json`, переименовывается сам) | `TimetableUpdater` |
 | `data/table-<id>.json` | таблица линий, скачанная по `https://` (встроенные `builtin:` читаются из assets) | `StopTableStore` |
-| `data/live-cache.json` | последние живые данные (только нужные перевозчики) | `LiveDelayAdjuster` |
+| `data/live/<ключ>.json` | последние живые данные (только нужные перевозчики), свой файл на адрес и перевозчиков; рядом `.failed` — время последней неудачи | `LiveDelayAdjuster` |
 
-Полный GTFS (~30 МБ zip) скачивается во временный файл, потоково импортируется и удаляется.
+Полный GTFS (~30 МБ zip) скачивается во временный файл, потоково импортируется и удаляется. Обновляет источники кто-то один:
+экран и фоновая задача ждут друг друга (`Assembler.updateSources`).
+
+Каждый файл пишется рядом и заменяется одним шагом: виджет и экран читают их из разных потоков. В резервную копию Android не
+входят `data/work/` и `data/live/`.
 
 ## Android (`ui/android`)
 

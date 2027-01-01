@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Поля ввода экрана приложения (MainActivity строит их кодом): без id Android не сохраняет введённое. -->
+<resources>
+    <item name="selector" type="id" />
+    <item name="countdown" type="id" />
+    <item name="live" type="id" />
+    <item name="live_wifi" type="id" />
+    <item name="manual_minutes" type="id" />
+    <item name="compact_editor" type="id" />
+    <item name="json_editor" type="id" />
+</resources>

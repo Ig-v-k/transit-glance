@@ -72,7 +72,8 @@ data class TimetableStatus(
 data class Hint(
     val code: String,
     val journeyId: String? = null,
-    val tripId: String? = null,
+    /** Рейс вместе с датой: один и тот же `tripId` сегодня и завтра — разные рейсы на табло. */
+    val trip: TripRef? = null,
     val args: Map<String, String> = emptyMap(),
 )
 

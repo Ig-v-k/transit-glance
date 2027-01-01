@@ -26,6 +26,17 @@ class DocumentationTest {
     }
 
     @Test
+    fun `documents named in code exist`() {
+        val mention = Regex("""docs/[\w./-]+\.md""")
+        val code = ProjectFiles.find { it.extension in setOf("kt", "kts", "xml", "yml") }
+        val broken = code.flatMap { file ->
+            mention.findAll(file.readText()).map { it.value }.filterNot { File(ProjectFiles.root, it).exists() }.map { "${ProjectFiles.path(file)}: $it" }
+        }
+
+        assertEquals(emptyList(), broken)
+    }
+
+    @Test
     fun `every decision is listed in the index`() {
         val index = ProjectFiles.text("docs/adr/README.md")
         val missing = documents.filter { it.parentFile.name == "adr" && it.name != "README.md" }.map { it.name }.filterNot { "($it)" in index }

@@ -111,6 +111,16 @@ class ProfilesAndCompactConfigTest {
     }
 
     @Test
+    fun `impossible time, day or count names the line`() {
+        val lines = listOf("select time 25:00-13:00 a", "select time 07:00-13:00 a days=MON", "shift 2 07:00-09:75", "rows 0", "ahead -5")
+
+        for (line in lines) {
+            val error = assertFailsWith<CompactConfig.ParseException>(line) { CompactConfig.parse("language ru\n$line") }
+            assertEquals(2, error.lineNumber, line)
+        }
+    }
+
+    @Test
     fun `old config with single timetable still works`() {
         val old = """{"language":"pl","timetable":{"gtfsUrl":"https://example.org/a.zip","agencies":["SKMT"]},
             "journeys":[{"id":"a","label":"A","from":"X","to":"Y"}]}"""

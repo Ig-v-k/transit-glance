@@ -11,7 +11,7 @@ import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import transitglance.assembly.Assembler
-import transitglance.assembly.Defaults
+import transitglance.assembly.ConfigStore
 import transitglance.assembly.Environment
 import transitglance.assembly.UserConfig
 import transitglance.core.GeoPoint
@@ -28,33 +28,14 @@ import java.net.URL
  * Единственное место, где Android встречается с engine:assembly.
  */
 object AndroidPlatform {
-    private const val CONFIG_FILE = "config.json"
-    private const val PREVIOUS_CONFIG_FILE = "config.previous.json"
     private const val WIDGETS_FILE = "widgets.json"
 
-    fun configFile(context: Context) = File(context.filesDir, CONFIG_FILE)
+    fun configStore(context: Context) = ConfigStore(context.filesDir)
 
     /** Конфиг пользователя; при первом запуске пишется профиль по умолчанию (SKM Gdańsk Główny <-> Gdynia Główna). */
-    fun loadConfig(context: Context): UserConfig {
-        val file = configFile(context)
-        if (!file.exists()) saveConfig(context, Defaults.firstRun)
-        return UserConfig.parse(file.readText())
-    }
+    fun loadConfig(context: Context): UserConfig = configStore(context).load()
 
-    fun saveConfig(context: Context, config: UserConfig) {
-        configFile(context).writeText(UserConfig.format(config))
-    }
-
-    /** Конфиг, который был до замены чужим файлом: одна копия, чтобы замену можно было отменить. */
-    private fun previousConfigFile(context: Context) = File(context.filesDir, PREVIOUS_CONFIG_FILE)
-
-    fun hasPreviousConfig(context: Context) = previousConfigFile(context).exists()
-
-    fun loadPreviousConfig(context: Context): UserConfig = UserConfig.parse(previousConfigFile(context).readText())
-
-    fun keepPreviousConfig(context: Context) {
-        previousConfigFile(context).writeText(UserConfig.format(loadConfig(context)))
-    }
+    fun saveConfig(context: Context, config: UserConfig) = configStore(context).save(config)
 
     /**
      * Какой профиль показывает виджет: состояние устройства, а не конфиг (id виджетов у каждого телефона свои).
@@ -71,6 +52,13 @@ object AndroidPlatform {
         saveWidgetProfiles(context, widgetProfiles(context).filterKeys { it !in removed })
     }
 
+    /** Телефон восстановлен из копии: у тех же виджетов новые id. */
+    fun renameWidgets(context: Context, oldWidgetIds: IntArray, newWidgetIds: IntArray) {
+        val profiles = widgetProfiles(context)
+        val renamed = oldWidgetIds.zip(newWidgetIds).mapNotNull { (oldId, newId) -> profiles[oldId.toString()]?.let { newId.toString() to it } }
+        saveWidgetProfiles(context, profiles - oldWidgetIds.map { it.toString() }.toSet() + renamed)
+    }
+
     private fun widgetProfiles(context: Context): Map<String, String> {
         val file = File(context.filesDir, WIDGETS_FILE)
         if (!file.exists()) return emptyMap()
@@ -80,7 +68,8 @@ object AndroidPlatform {
     }
 
     private fun saveWidgetProfiles(context: Context, profiles: Map<String, String>) {
-        File(context.filesDir, WIDGETS_FILE).writeText(
+        ConfigStore.write(
+            File(context.filesDir, WIDGETS_FILE),
             UserConfig.json.encodeToString(MapSerializer(String.serializer(), String.serializer()), profiles),
         )
     }

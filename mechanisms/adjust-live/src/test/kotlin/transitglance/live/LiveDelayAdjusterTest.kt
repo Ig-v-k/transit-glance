@@ -3,6 +3,7 @@ package transitglance.live
 import transitglance.core.Departure
 import transitglance.core.GlanceContext
 import transitglance.core.TripRef
+import java.io.IOException
 import java.nio.file.Files
 import java.time.Clock
 import java.time.Duration
@@ -60,5 +61,56 @@ class LiveDelayAdjusterTest {
 
         assertEquals(Duration.ZERO, result.departures.single().delay)
         assertEquals("live-offline", result.problems.single().code)
+    }
+
+    @Test
+    fun `failed download is tried once per glance and not repeated every minute`() {
+        var attempts = 0
+        val cacheFile = Files.createTempDirectory("live").resolve("live.json").toFile()
+
+        fun glance(minutesLater: Long): List<String> {
+            val moment = now.plusMinutes(minutesLater)
+            // Движок собирается заново на каждый взгляд, а поездок на табло несколько.
+            val adjuster = LiveDelayAdjuster(
+                LiveSettings(url = "https://live"),
+                http = { _, _ -> attempts++; throw IOException("нет связи") },
+                cacheFile = cacheFile,
+                clock = Clock.fixed(moment.toInstant(), zone),
+            )
+            return (1..2).flatMap { adjuster.adjust(listOf(departure("T1")), GlanceContext(moment, null)).problems.map { it.code } }.distinct()
+        }
+
+        assertEquals(listOf("live-failed"), glance(0))
+        assertEquals(1, attempts, "две поездки — одна попытка")
+        assertEquals(listOf("live-failed"), glance(1))
+        assertEquals(1, attempts, "через минуту не повторяем")
+        glance(3)
+        assertEquals(2, attempts)
+    }
+
+    @Test
+    fun `unreadable time of one stop does not lose the other delays`() {
+        val broken = feed.replace("\"stop_times\":[", "\"stop_times\":[{\"stop_sequence\":1,\"departure\":\"скоро\"},{\"stop_sequence\":2,\"departure\":null},")
+        val adjuster = LiveDelayAdjuster(
+            LiveSettings(url = "https://live"), { _, _ -> broken.byteInputStream() },
+            Files.createTempDirectory("live").resolve("live.json").toFile(), clock,
+        )
+
+        val result = adjuster.adjust(listOf(departure("T1")), GlanceContext(now, null))
+
+        assertEquals(Duration.ofSeconds(150), result.departures.single().delay)
+    }
+
+    @Test
+    fun `cache from the future is not fresh`() {
+        val calls = mutableListOf<String>()
+        val cacheFile = Files.createTempDirectory("live").resolve("live.json").toFile()
+
+        for (moment in listOf(now.plusDays(1), now)) {
+            LiveDelayAdjuster(LiveSettings(url = "https://live"), { url, _ -> calls += url; feed.byteInputStream() }, cacheFile, Clock.fixed(moment.toInstant(), zone))
+                .adjust(listOf(departure("T1")), GlanceContext(moment, null))
+        }
+
+        assertEquals(2, calls.size, "часы телефона перевели назад")
     }
 }

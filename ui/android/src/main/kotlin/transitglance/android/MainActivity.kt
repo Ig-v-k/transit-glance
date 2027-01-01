@@ -35,7 +35,8 @@ import java.util.concurrent.Executors
 /**
  * Экран приложения: табло (как на виджете) и настройки.
  * Частые настройки вынесены в элементы управления, все остальные доступны в JSON-конфиге.
- * Экран строится кодом, без XML: весь UI в одном файле.
+ * Экран строится кодом, без XML: весь UI в одном файле. У полей ввода постоянные id (values/ids.xml): по ним Android
+ * возвращает недописанный текст после поворота экрана или выгрузки приложения.
  */
 class MainActivity : Activity() {
     private companion object {
@@ -72,11 +73,23 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(buildLayout())
         showConfig(AndroidPlatform.loadConfig(this))
+        AndroidPlatform.configStore(this).takeBroken()?.let { text ->
+            showLongMessage(R.string.config_broken_title, getString(R.string.config_broken_text, text))
+        }
         refreshBoard()
         TimetableUpdateJob.schedule(this)
         WidgetScheduler.scheduleMinuteTicks(this)
-        if (!AndroidPlatform.assembler(this).hasAllTimetables()) updateTimetable()
+        if (!AndroidPlatform.assembler(this).hasAllTimetables()) updateTimetable(onlyStale = true)
     }
+
+    /** Начатое скачивание закончится само; поток после него освободится. */
+    override fun onDestroy() {
+        super.onDestroy()
+        executor.shutdown()
+    }
+
+    /** Показать результат фоновой работы, если экран ещё открыт: диалог на закрытом экране роняет приложение. */
+    private fun onScreen(action: () -> Unit) = mainHandler.post { if (!isFinishing && !isDestroyed) action() }
 
     /** Вернулись из настроек батареи: показать новое состояние. */
     override fun onResume() {
@@ -119,6 +132,7 @@ class MainActivity : Activity() {
 
         column.addView(label(R.string.selector_label))
         selectorSpinner = Spinner(this).apply {
+            id = R.id.selector
             adapter = ArrayAdapter(
                 this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
                 listOf(getString(R.string.selector_all), getString(R.string.selector_time), getString(R.string.selector_gps)),
@@ -133,15 +147,17 @@ class MainActivity : Activity() {
         column.addView(selectorSpinner)
         column.addView(label(R.string.countdown_label))
         countdownSpinner = Spinner(this).apply {
+            id = R.id.countdown
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, CountdownStyle.entries.map(::countdownSample))
         }
         column.addView(countdownSpinner)
-        liveCheckBox = CheckBox(this).apply { setText(R.string.live_label) }
-        liveWifiCheckBox = CheckBox(this).apply { setText(R.string.live_wifi_label) }
+        liveCheckBox = CheckBox(this).apply { id = R.id.live; setText(R.string.live_label) }
+        liveWifiCheckBox = CheckBox(this).apply { id = R.id.live_wifi; setText(R.string.live_wifi_label) }
         column.addView(liveCheckBox)
         column.addView(liveWifiCheckBox)
         column.addView(label(R.string.manual_label))
         manualMinutesInput = EditText(this).apply {
+            id = R.id.manual_minutes
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED
         }
         column.addView(manualMinutesInput)
@@ -152,6 +168,7 @@ class MainActivity : Activity() {
 
         column.addView(label(R.string.compact_label))
         compactEditor = EditText(this).apply {
+            id = R.id.compact_editor
             typeface = Typeface.MONOSPACE
             textSize = 12f
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -172,6 +189,7 @@ class MainActivity : Activity() {
 
         column.addView(label(R.string.advanced_label))
         configEditor = EditText(this).apply {
+            id = R.id.json_editor
             typeface = Typeface.MONOSPACE
             textSize = 12f
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -268,7 +286,10 @@ class MainActivity : Activity() {
         configEditor.setText(UserConfig.format(config))
     }
 
-    /** Быстрые настройки меняют только свои поля конфига, остальное не трогают. */
+    /**
+     * Быстрые настройки меняют только свои поля конфига, остальное не трогают. На экране первая запись каждого вида,
+     * её и меняем: остальные (`shift 3 journeys=a 07:00-09:00`) — свои правила пользователя.
+     */
     private fun saveQuickSettings() {
         val config = AndroidPlatform.loadConfig(this)
         val selectorKey = selectorKeys[selectorSpinner.selectedItemPosition]
@@ -278,19 +299,22 @@ class MainActivity : Activity() {
             is SelectorConfig.Nearest -> "nearest"
         }
         // Свои правила (например, другие часы) сохраняются, если тип выбора не меняли.
-        val selector = if (selectorKey == currentKey) config.selector else Defaults.selectorPresets().getValue(selectorKey)
+        val selector = if (selectorKey == currentKey) config.selector else Defaults.selectorPresets(config.journeys).getValue(selectorKey)
         val manualMinutes = manualMinutesInput.text.toString().toLongOrNull() ?: 0
         val adjusters = config.adjusters
             .let { list -> if (list.none { it is AdjusterConfig.Live }) list + AdjusterConfig.Live() else list }
             .let { list -> if (list.none { it is AdjusterConfig.Manual }) list + AdjusterConfig.Manual() else list }
-            .map { adjuster ->
-                when (adjuster) {
-                    is AdjusterConfig.Live -> adjuster.copy(enabled = liveCheckBox.isChecked, onlyOnWifi = liveWifiCheckBox.isChecked)
-                    is AdjusterConfig.Manual -> adjuster.copy(enabled = true, minutes = manualMinutes)
-                }
+        val live = adjusters.first { it is AdjusterConfig.Live }
+        val manual = adjusters.first { it is AdjusterConfig.Manual }
+        val changedAdjusters = adjusters.map { adjuster ->
+            when {
+                adjuster === live -> (adjuster as AdjusterConfig.Live).copy(enabled = liveCheckBox.isChecked, onlyOnWifi = liveWifiCheckBox.isChecked)
+                adjuster === manual && manualMinutes != (adjuster as AdjusterConfig.Manual).minutes -> adjuster.copy(enabled = true, minutes = manualMinutes)
+                else -> adjuster
             }
+        }
         val countdown = CountdownStyle.entries[countdownSpinner.selectedItemPosition].name.lowercase()
-        applyConfig(config.copy(selector = selector, adjusters = adjusters, display = config.display.copy(countdown = countdown)))
+        applyConfig(config.copy(selector = selector, adjusters = changedAdjusters, display = config.display.copy(countdown = countdown)))
     }
 
     /** Пункт списка форматов: как выглядит отсчёт «9 минут» на языке конфига. */
@@ -401,10 +425,10 @@ class MainActivity : Activity() {
             val names = assembler.tableSourceIds().flatMap { sourceId ->
                 runCatching { assembler.stopNames(sourceId) }.getOrDefault(emptyList()).map { "$sourceId: $it" }
             }
-            mainHandler.post {
+            onScreen {
                 if (names.isEmpty()) {
                     showLongMessage(R.string.show_stops, getString(R.string.no_table_sources))
-                    return@post
+                    return@onScreen
                 }
                 android.app.AlertDialog.Builder(this)
                     .setTitle(R.string.show_stops)
@@ -433,13 +457,13 @@ class MainActivity : Activity() {
             } catch (error: Exception) {
                 error.message ?: error.javaClass.simpleName
             }
-            mainHandler.post {
+            GlanceWidgetProvider.requestRefresh(this)
+            onScreen {
                 if (failure == null) {
                     Toast.makeText(this, R.string.update_done, Toast.LENGTH_SHORT).show()
                 } else {
                     showLongMessage(R.string.update_failed_title, failure)
                 }
-                GlanceWidgetProvider.requestRefresh(this)
                 refreshBoard()
             }
         }
@@ -465,7 +489,7 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            mainHandler.post {
+            onScreen {
                 boardView.text = boardText
                 statusView.text = status
             }

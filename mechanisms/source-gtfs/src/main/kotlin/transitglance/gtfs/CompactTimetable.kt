@@ -3,6 +3,8 @@ package transitglance.gtfs
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * Компактное расписание: из полного GTFS (сотни МБ) остаются только поездки
@@ -33,10 +35,8 @@ data class CompactTimetable(
             file.parentFile?.mkdirs()
             val temporary = File(file.parentFile, file.name + ".tmp")
             temporary.writeText(json.encodeToString(serializer(), timetable))
-            if (!temporary.renameTo(file)) {
-                file.delete()
-                temporary.renameTo(file)
-            }
+            // Замена одним шагом; неудача — исключение, а не молчаливая потеря файла (File.renameTo вернул бы false).
+            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
     }
 }

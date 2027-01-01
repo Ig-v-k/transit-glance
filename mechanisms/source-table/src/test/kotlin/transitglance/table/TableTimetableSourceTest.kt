@@ -147,4 +147,30 @@ class TableTimetableSourceTest {
     private companion object {
         const val REAL_TABLE = "../../data/tables/pks-starogard.json"
     }
+
+    @Test
+    fun `clock change does not move trips of that day`() {
+        // Воскресенья перевода часов: весной 02:00 → 03:00, осенью 03:00 → 02:00. В таблице местное время.
+        for (day in listOf("2027-03-28", "2026-10-25")) {
+            val departures = source().departures(source().journeys().single(), at(day, "06:00"), at(day, "20:00"))
+
+            assertEquals(listOf(at(day, "09:30"), at(day, "11:30")), departures.map { it.scheduledDeparture })
+            assertEquals(at(day, "10:00"), departures.first().scheduledArrival)
+        }
+    }
+
+    @Test
+    fun `typo in dates, days, zone or holidays is found on load, not on that day`() {
+        val typos = listOf(
+            table.copy(notes = table.notes + ("x" to TripNote(skip = listOf("13-45")))),
+            table.copy(notes = table.notes + ("x" to TripNote(add = listOf("easter+one")))),
+            table.copy(dayTypes = table.dayTypes + ("x" to DayType(listOf("MONDEY")))),
+            table.copy(validFrom = "01.01.2026"),
+            table.copy(timeZone = "Europe/Warszawa"),
+            table.copy(holidays = "PLN"),
+        )
+
+        typos.forEach { typo -> assertFailsWith<TableException>("$typo") { typo.validate() } }
+        table.validate()
+    }
 }

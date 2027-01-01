@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- То же, что data_extraction_rules.xml, для Android 11 и старше. -->
+<full-backup-content>
+    <exclude domain="file" path="data/work/" />
+    <exclude domain="file" path="data/live/" />
+</full-backup-content>

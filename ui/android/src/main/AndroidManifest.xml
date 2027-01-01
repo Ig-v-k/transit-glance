@@ -12,6 +12,8 @@
 
     <application
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@drawable/ic_launcher"
         android:label="${appLabel}"
         android:supportsRtl="true"
@@ -35,9 +37,10 @@
             </intent-filter>
         </activity>
 
+        <!-- Не экспортирован: всё нужное присылает сама система, чужому приложению обновлять виджет незачем. -->
         <receiver
             android:name=".GlanceWidgetProvider"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

@@ -12,14 +12,17 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** Реализация порта [TimetableSource] поверх [CompactTimetable]. Без сети. */
-class CompactTimetableSource(private val timetable: CompactTimetable) : TimetableSource {
+/**
+ * Реализация порта [TimetableSource] поверх [CompactTimetable]. Без сети.
+ * [labels] — нынешние надписи поездок: смена надписи не повод перекачивать архив.
+ */
+class CompactTimetableSource(private val timetable: CompactTimetable, labels: Map<String, String> = emptyMap()) : TimetableSource {
     private val zone: ZoneId = ZoneId.of(timetable.timeZone)
     private val activeDates: Map<String, Set<LocalDate>> = timetable.serviceDates.mapValues { (_, dates) ->
         dates.map { LocalDate.parse(it, GtfsImporter.BASIC_DATE) }.toSet()
     }
     private val journeys: List<Journey> = timetable.journeys.map { journey ->
-        Journey(journey.id, journey.label, journey.from.toStop(), journey.to.toStop())
+        Journey(journey.id, labels[journey.id] ?: journey.label, journey.from.toStop(), journey.to.toStop())
     }
     private val tripsByJourney = timetable.journeys.associate { it.id to it.trips }
 
@@ -32,11 +35,11 @@ class CompactTimetableSource(private val timetable: CompactTimetable) : Timetabl
         var serviceDate = from.withZoneSameInstant(zone).toLocalDate().minusDays(1)
         val lastDate = until.withZoneSameInstant(zone).toLocalDate()
         while (!serviceDate.isAfter(lastDate)) {
-            // Отсчёт от полуночи; на переходе на летнее/зимнее время возможен сдвиг на час (см. docs/modules/source-gtfs.md).
-            val midnight = serviceDate.atStartOfDay(zone)
+            // GTFS: время считается от «полудня минус 12 часов». Это полночь, кроме дней перевода часов.
+            val dayStart = serviceDate.atTime(12, 0).atZone(zone).minusHours(12)
             for (trip in trips) {
                 if (activeDates[trip.serviceId]?.contains(serviceDate) != true) continue
-                val departureTime = midnight.plusSeconds(trip.departureSeconds.toLong())
+                val departureTime = dayStart.plusSeconds(trip.departureSeconds.toLong())
                 if (departureTime.isBefore(from) || departureTime.isAfter(until)) continue
                 result += Departure(
                     journeyId = journey.id,
@@ -44,7 +47,7 @@ class CompactTimetableSource(private val timetable: CompactTimetable) : Timetabl
                     line = trip.line,
                     headsign = trip.headsign,
                     scheduledDeparture = departureTime,
-                    scheduledArrival = midnight.plusSeconds(trip.arrivalSeconds.toLong()),
+                    scheduledArrival = dayStart.plusSeconds(trip.arrivalSeconds.toLong()),
                     platform = trip.platform,
                 )
             }

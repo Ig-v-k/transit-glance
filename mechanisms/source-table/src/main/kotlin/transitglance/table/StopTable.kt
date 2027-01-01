@@ -3,6 +3,9 @@ package transitglance.table
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import transitglance.core.StopNames
+import java.time.DateTimeException
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * Таблица линий перевозчика: остановки по порядку и времена рейсов, как в бумажном расписании.
@@ -46,6 +49,13 @@ data class StopTable(
     /** Ошибки данных лучше увидеть при загрузке, а не пустым табло. */
     fun validate() {
         if (format > FORMAT_VERSION) throw TableException("Формат таблицы $format новее поддерживаемого $FORMAT_VERSION")
+        if (holidays.lowercase() !in HOLIDAYS) throw TableException("holidays: PL или none, а не '$holidays'")
+        readable("timeZone", timeZone) { ZoneId.of(it) }
+        // Конструктор календаря разбирает сроки и дни недели, matches — пометки: опечатка видна сразу, а не в этот день.
+        readable("validFrom, validUntil, dayTypes", "$validFrom, $validUntil, ${dayTypes.values.flatMap { it.days }}") { ServiceCalendar(this) }
+        notes.forEach { (code, note) ->
+            (note.skip + note.add).forEach { token -> readable("пометка '$code'", token) { ServiceCalendar.matches(it, LocalDate.of(2026, 1, 1)) } }
+        }
         patterns.forEachIndexed { patternIndex, pattern ->
             val where = "линия ${pattern.line}, таблица ${patternIndex + 1}"
             if (pattern.dayType !in dayTypes) throw TableException("$where: неизвестный тип дней '${pattern.dayType}'")
@@ -64,6 +74,18 @@ data class StopTable(
         }
     }
 }
+
+private fun readable(name: String, value: String, parse: (String) -> Unit) {
+    try {
+        parse(value)
+    } catch (error: DateTimeException) {
+        throw TableException("$name: не разобрать '$value'")
+    } catch (error: IllegalArgumentException) {
+        throw TableException("$name: не разобрать '$value'")
+    }
+}
+
+private val HOLIDAYS = setOf("pl", "none")
 
 /** Рейс не останавливается на этой остановке. */
 const val NO_STOP = "-"

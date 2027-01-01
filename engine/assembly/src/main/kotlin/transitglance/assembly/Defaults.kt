@@ -33,15 +33,20 @@ object Defaults {
         ),
     )
 
-    /** Готовые варианты выбора направления (для экрана настроек). */
-    fun selectorPresets(): Map<String, SelectorConfig> = mapOf(
+    /**
+     * Готовые варианты выбора направления (для экрана настроек). «По времени»: до 13:00 — поездки от остановки
+     * первой поездки списка, потом остальные («утром туда, потом обратно»).
+     */
+    fun selectorPresets(journeys: List<JourneyConfig>): Map<String, SelectorConfig> = mapOf(
         "all" to SelectorConfig.All,
-        "time-of-day" to SelectorConfig.TimeOfDay(
-            rules = listOf(
-                TimeRuleConfig("04:00", "13:00", listOf(TO_GDYNIA)),
-                TimeRuleConfig("13:00", "04:00", listOf(TO_GDANSK)),
-            ),
-        ),
+        "time-of-day" to journeys.partition { it.from == journeys.first().from }.let { (there, back) ->
+            SelectorConfig.TimeOfDay(
+                rules = listOf(
+                    TimeRuleConfig("04:00", "13:00", there.map { it.id }),
+                    TimeRuleConfig("13:00", "04:00", back.map { it.id }),
+                ).filter { it.journeys.isNotEmpty() },
+            )
+        },
         "nearest" to SelectorConfig.Nearest(maxDistanceMeters = 2000.0),
     )
 }

@@ -65,7 +65,7 @@ class BoardFormatter(
     private val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
 
     fun format(board: Board, now: ZonedDateTime = board.generatedAt): BoardText {
-        val tripHints = board.hints.filter { it.tripId != null }.groupBy { it.journeyId to it.tripId }
+        val tripHints = board.hints.filter { it.trip != null }.groupBy { it.journeyId to it.trip }
         return BoardText(
             journeys = board.journeys.map { journeyBoard ->
                 val journeyId = journeyBoard.journey.id
@@ -73,7 +73,7 @@ class BoardFormatter(
                     journeyId = journeyId,
                     title = journeyBoard.journey.label,
                     lines = journeyBoard.departures.map { departure ->
-                        line(departure, now, tripHints[journeyId to departure.trip.tripId].orEmpty())
+                        line(departure, now, tripHints[journeyId to departure.trip].orEmpty())
                     },
                     notes = board.hints.filter { it.journeyId == journeyId && it.code in JOURNEY_LEVEL_CODES }.map(::text)
                         .ifEmpty { if (journeyBoard.departures.isEmpty()) listOf(Messages.text(language, "no-departures")) else emptyList() },
