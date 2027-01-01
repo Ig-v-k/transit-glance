@@ -18,8 +18,8 @@
 ## Живые опоздания: `polish_trains/updates.json`
 
 - URL: `https://mkuran.pl/gtfs/polish_trains/updates.json` (вся Польша). Есть и `updates.pb` (GTFS-RT).
-- Размер 2027-01-01: JSON 32 МБ, без сжатия даже по `Accept-Encoding: gzip`; `updates.pb` — 6 МБ. В декабре JSON был ~3,7 МБ:
-  размер меняется, рассчитывать на него нельзя (ADR 0009).
+- Размер 2027-01-01: JSON 2,85 МБ по сети и 32,6 МБ после распаковки; `updates.pb` — 6,16 МБ, сервер его не сжимает (ADR 0010).
+- Мерить так, как качает телефон, то есть со сжатием: `curl -s -H "Accept-Encoding: gzip" -o /dev/null -w "%{size_download}" <URL>`.
 - Формат: `trip_updates[]` → `trip_id`, `start_date`, `agency_id`, `stop_times[]` → `stop_sequence`,
   `arrival`, `departure` (ISO-8601 с зоной), `confirmed`, `platform`.
 - `trip_id` и `stop_sequence` совпадают со статическим GTFS: так сопоставляются рейсы.

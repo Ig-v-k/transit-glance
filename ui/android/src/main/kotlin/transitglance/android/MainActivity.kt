@@ -279,7 +279,7 @@ class MainActivity : Activity() {
         countdownSpinner.setSelection(CountdownStyle.fromConfig(config.display.countdown).ordinal)
         val live = config.adjusters.filterIsInstance<AdjusterConfig.Live>().firstOrNull()
         liveCheckBox.isChecked = live?.enabled == true
-        liveWifiCheckBox.isChecked = live?.onlyOnWifi == true
+        liveWifiCheckBox.isChecked = (live ?: Defaults.live).onlyOnWifi
         val manual = config.adjusters.filterIsInstance<AdjusterConfig.Manual>().firstOrNull()
         manualMinutesInput.setText((manual?.minutes ?: 0).toString())
         compactEditor.setText(CompactConfig.format(config))
@@ -302,7 +302,7 @@ class MainActivity : Activity() {
         val selector = if (selectorKey == currentKey) config.selector else Defaults.selectorPresets(config.journeys).getValue(selectorKey)
         val manualMinutes = manualMinutesInput.text.toString().toLongOrNull() ?: 0
         val adjusters = config.adjusters
-            .let { list -> if (list.none { it is AdjusterConfig.Live }) list + AdjusterConfig.Live() else list }
+            .let { list -> if (list.none { it is AdjusterConfig.Live }) list + Defaults.live else list }
             .let { list -> if (list.none { it is AdjusterConfig.Manual }) list + AdjusterConfig.Manual() else list }
         val live = adjusters.first { it is AdjusterConfig.Live }
         val manual = adjusters.first { it is AdjusterConfig.Manual }

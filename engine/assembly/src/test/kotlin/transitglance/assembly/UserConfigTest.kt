@@ -31,4 +31,13 @@ class UserConfigTest {
         assertEquals(listOf(listOf("bus"), listOf("bus-back")), preset.rules.map { it.journeys })
         assertEquals(SelectorConfig.TimeOfDay(), Defaults.selectorPresets(emptyList())["time-of-day"])
     }
+
+    @Test
+    fun `new config loads delays over wifi only but a written live on keeps its meaning`() {
+        val offered = Defaults.firstRun.adjusters.filterIsInstance<AdjusterConfig.Live>().single()
+        val written = CompactConfig.parse(CompactConfig.format(Defaults.firstRun).replace(Regex("(?m)^live .*$"), "live on"))
+
+        assertEquals(true, offered.onlyOnWifi)
+        assertEquals(false, written.adjusters.filterIsInstance<AdjusterConfig.Live>().single().onlyOnWifi)
+    }
 }

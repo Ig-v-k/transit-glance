@@ -105,7 +105,7 @@ profile bus "Автобус PKS"
   "selector": { "type": "all" },
   "adjusters": [
     { "type": "live", "enabled": false, "url": "https://mkuran.pl/gtfs/polish_trains/updates.json",
-      "cacheMinutes": 5, "timeoutSeconds": 6, "onlyOnWifi": false, "agencies": ["SKMT"] },
+      "cacheMinutes": 5, "timeoutSeconds": 6, "onlyOnWifi": true, "agencies": ["SKMT"] },
     { "type": "manual", "enabled": true, "minutes": 0, "journeys": [] }
   ],
   "hints": [
@@ -168,8 +168,9 @@ GTFS-источник без поездок не скачивается. Изм�
 - `fallback` — любой selector, можно вкладывать (`nearest` → `time-of-day` → `all`).
 
 ### `adjusters`: корректировка времени (применяются по порядку, поправки суммируются)
-- `live`: живые опоздания. `cacheMinutes` — не чаще раза в N минут (фид до 32 МБ за загрузку, `docs/DATA-SOURCES.md`),
-  `onlyOnWifi` — не тратить мобильный трафик. Без сети показывается расписание и подсказка «без сети».
+- `live`: живые опоздания. `cacheMinutes` — не чаще раза в N минут (~3 МБ за загрузку, `docs/DATA-SOURCES.md`),
+  `onlyOnWifi` — не тратить мобильный трафик: в новом конфиге включено, в `live on` без `wifi-only` — нет (ADR 0010).
+  Без сети или без Wi-Fi показывается расписание и подсказка, почему нет опозданий.
   Загрузка не удалась или идёт дольше 40 секунд — повтор не раньше чем через 2 минуты (ADR 0009).
 - `manual`: `minutes` (может быть отрицательным), `journeys` (`[]` = все), окно `from`/`to` (`"07:00"`..`"09:00"`).
   Можно несколько записей `manual`, например разные поправки утром и вечером.

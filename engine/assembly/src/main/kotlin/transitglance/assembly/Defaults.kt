@@ -11,6 +11,9 @@ object Defaults {
     const val SKM_SOURCE = "skm"
     const val PKS_SOURCE = "pks"
 
+    /** Опоздания в новом конфиге: выключены, а если включить — только по Wi-Fi (весь фид Польши каждые 5 минут). */
+    val live = AdjusterConfig.Live(enabled = false, onlyOnWifi = true)
+
     val firstRun = UserConfig(
         language = "ru",
         sources = listOf(
@@ -23,7 +26,7 @@ object Defaults {
         ),
         selector = SelectorConfig.All,
         adjusters = listOf(
-            AdjusterConfig.Live(enabled = false),
+            live,
             AdjusterConfig.Manual(enabled = true, minutes = 0),
         ),
         hints = listOf(

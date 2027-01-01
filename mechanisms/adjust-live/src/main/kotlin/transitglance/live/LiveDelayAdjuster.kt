@@ -24,7 +24,7 @@ import java.time.OffsetDateTime
 /** Настройки живых опозданий. */
 data class LiveSettings(
     val url: String,
-    /** Как долго считать скачанные данные свежими (экономия трафика: фид — десятки МБ, docs/DATA-SOURCES.md). */
+    /** Как долго считать скачанные данные свежими (экономия трафика: размер фида в docs/DATA-SOURCES.md). */
     val cacheTtl: Duration = Duration.ofMinutes(5),
     /** Сколько ждать соединения и каждой порции данных. */
     val timeout: Duration = Duration.ofSeconds(6),
@@ -38,12 +38,19 @@ data class LiveSettings(
     val maxDataAge: Duration = Duration.ofMinutes(30),
 )
 
+/** Можно ли сейчас качать опоздания; если нет, виджет говорит почему: код подсказки [problem]. */
+enum class LiveNetwork(val problem: String?) {
+    ALLOWED(null),
+    OFFLINE("live-offline"),
+    WAITING_FOR_WIFI("live-wifi-only"),
+}
+
 /**
  * Опоздания из JSON-фида реального времени формата mkuran.pl (polish_trains/updates.json):
  * trip_updates[].{trip_id, start_date, agency_id, stop_times[].{stop_sequence, departure}}.
  * Другой формат (например, GTFS-RT) = другой модуль с тем же портом.
  *
- * Сеть: не чаще раза в [LiveSettings.cacheTtl] (после неудачи — [LiveSettings.retryAfter]), только если [canUseNetwork]
+ * Сеть: не чаще раза в [LiveSettings.cacheTtl] (после неудачи — [LiveSettings.retryAfter]), только если [network]
  * разрешает (на телефоне: например, только Wi-Fi). Без сети работает на кэше или ничего не меняет.
  * Один «взгляд» — одно чтение кэша и не больше одной загрузки, сколько бы поездок ни было на табло.
  */
@@ -52,7 +59,7 @@ class LiveDelayAdjuster(
     private val http: HttpGet,
     private val cacheFile: File,
     private val clock: Clock,
-    private val canUseNetwork: () -> Boolean = { true },
+    private val network: () -> LiveNetwork = { LiveNetwork.ALLOWED },
 ) : DepartureAdjuster {
     override val id = "live"
     private var glance: Glance? = null
@@ -87,8 +94,8 @@ class LiveDelayAdjuster(
         // Кэш «из будущего» (часы перевели назад) иначе считался бы свежим, пока время его не догонит.
         val cached = readCache()?.takeUnless { age(it.fetchedAtEpochSecond).isNegative }
         if (cached != null && age(cached.fetchedAtEpochSecond) < settings.cacheTtl) return cached
-        if (!canUseNetwork()) {
-            problems += Hint("live-offline")
+        network().problem?.let { problem ->
+            problems += Hint(problem)
             return cached
         }
         val sinceFailure = lastFailureEpochSecond()?.let(::age)

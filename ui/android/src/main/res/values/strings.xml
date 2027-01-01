@@ -40,7 +40,7 @@
     <string name="selector_gps">По GPS (от ближайшей станции)</string>
     <string name="countdown_label">Сколько осталось до рейса (общий формат; узкий виджет сам укоротит, профиль может задать свой countdown)</string>
     <string name="countdown_none">не показывать</string>
-    <string name="live_label">Подгружать опоздания из интернета (до 32 МБ за раз: лучше по Wi-Fi)</string>
+    <string name="live_label">Подгружать опоздания из интернета (около 3 МБ за раз, не чаще раза в 5 минут)</string>
     <string name="live_wifi_label">Опоздания только по Wi-Fi</string>
     <string name="manual_label">Ручная поправка, минут (+ опоздание, − раньше)</string>
     <string name="compact_label">Конфиг текстом: источники, поездки «от > до», профили виджетов (docs/CONFIG.md)</string>

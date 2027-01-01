@@ -94,6 +94,24 @@ class AssemblerTest {
     }
 
     @Test
+    fun `mobile network with wifi only delays is not called offline`() {
+        assembler(config).updateTimetable()
+        downloads.clear()
+        val wifiOnly = config.copy(adjusters = listOf(Defaults.live.copy(enabled = true)))
+        fun problems(isOnline: Boolean) = Assembler(
+            wifiOnly,
+            Environment(
+                dataDir, { url, _ -> downloads += url; gtfs.inputStream() }, Clock.fixed(Instant.parse("2026-12-16T05:00:00Z"), ZoneId.of("Europe/Warsaw")),
+                isOnWifi = { false }, isOnline = { isOnline },
+            ),
+        ).engine().glance().hints.map { it.code }.filter { it.startsWith("live-") }
+
+        assertEquals(listOf("live-wifi-only"), problems(isOnline = true))
+        assertEquals(listOf("live-offline"), problems(isOnline = false))
+        assertEquals(emptyList(), downloads)
+    }
+
+    @Test
     fun `negative number of rows from json shows one departure instead of an error`() {
         assembler(config).updateTimetable()
         val typo = config.copy(display = DisplayConfig(departuresPerJourney = -1))

@@ -28,12 +28,12 @@ class LiveDelayAdjusterTest {
         now.withMinute(5), now.withMinute(20),
     )
 
-    private fun adjuster(networkAllowed: Boolean = true, calls: MutableList<String> = mutableListOf()) = LiveDelayAdjuster(
+    private fun adjuster(network: LiveNetwork = LiveNetwork.ALLOWED, calls: MutableList<String> = mutableListOf()) = LiveDelayAdjuster(
         LiveSettings(url = "https://live"),
         http = { url, _ -> calls += url; feed.byteInputStream() },
         cacheFile = Files.createTempDirectory("live").resolve("live.json").toFile(),
         clock = clock,
-        canUseNetwork = { networkAllowed },
+        network = { network },
     )
 
     @Test
@@ -57,7 +57,7 @@ class LiveDelayAdjusterTest {
 
     @Test
     fun `without network reports offline and keeps schedule`() {
-        val result = adjuster(networkAllowed = false).adjust(listOf(departure("T1")), GlanceContext(now, null))
+        val result = adjuster(network = LiveNetwork.OFFLINE).adjust(listOf(departure("T1")), GlanceContext(now, null))
 
         assertEquals(Duration.ZERO, result.departures.single().delay)
         assertEquals("live-offline", result.problems.single().code)

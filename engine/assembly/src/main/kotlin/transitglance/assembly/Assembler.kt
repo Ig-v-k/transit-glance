@@ -21,6 +21,7 @@ import transitglance.hints.GapHint
 import transitglance.hints.LeaveInHint
 import transitglance.hints.TimetableFreshnessHint
 import transitglance.live.LiveDelayAdjuster
+import transitglance.live.LiveNetwork
 import transitglance.live.LiveSettings
 import transitglance.manual.ManualOffsetAdjuster
 import transitglance.manual.OffsetRule
@@ -278,7 +279,13 @@ class Assembler(private val config: UserConfig, private val environment: Environ
             http = environment.http,
             cacheFile = liveCacheFile(adjusterConfig),
             clock = environment.clock,
-            canUseNetwork = { environment.isOnline() && (!adjusterConfig.onlyOnWifi || environment.isOnWifi()) },
+            network = {
+                when {
+                    !environment.isOnline() -> LiveNetwork.OFFLINE
+                    adjusterConfig.onlyOnWifi && !environment.isOnWifi() -> LiveNetwork.WAITING_FOR_WIFI
+                    else -> LiveNetwork.ALLOWED
+                }
+            },
         )
         is AdjusterConfig.Manual -> ManualOffsetAdjuster(listOf(
             OffsetRule(
